@@ -1,0 +1,97 @@
+# ==========================================
+# 1. ENVIRONMENT & CREDENTIALS (WAJIB AMAN)
+# ==========================================
+.env
+.env.*
+!.env.example
+!espl-web/.env.example
+!espl-engine/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# ==========================================
+# 2. DATA INTERNAL / KONFIDENSIAL PERUSAHAAN
+# (Komentari baris di bawah hanya jika repo Private
+#  dan tidak berisi data asli karyawan/perusahaan)
+# ==========================================
+legacy-gas/
+reference ui/
+docs/
+*.sql
+*.sqlite
+*.db
+*.csv
+*.xlsx
+!docs/TEST_CASES.json
+
+# ==========================================
+# 3. LARAVEL & PHP (espl-web/)
+# ==========================================
+espl-web/vendor/
+espl-web/public/build/
+espl-web/public/hot
+espl-web/public/storage
+espl-web/storage/*.key
+espl-web/storage/logs/*
+!espl-web/storage/logs/.gitkeep
+espl-web/storage/framework/cache/data/*
+espl-web/storage/framework/sessions/*
+espl-web/storage/framework/testing/*
+espl-web/storage/framework/views/*
+espl-web/bootstrap/cache/*
+!espl-web/bootstrap/cache/.gitkeep
+espl-web/.phpunit.result.cache
+espl-web/Homestead.json
+espl-web/Homestead.yaml
+espl-web/auth.json
+espl-web/npm-debug.log
+espl-web/yarn-error.log
+
+# ==========================================
+# 4. RUST & CARGO (espl-engine/)
+# Catatan: Cargo.lock SENGAJA TIDAK di-ignore
+# karena ini proyek aplikasi/binary agar build konsisten.
+# ==========================================
+espl-engine/target/
+**/*.rs.bk
+*.pdb
+
+# ==========================================
+# 5. NODE.JS & FRONTEND BUILD
+# ==========================================
+**/node_modules/
+**/dist/
+**/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==========================================
+# 6. IDE (ANTIGRAVITY / VS CODE / JETBRAINS)
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.antigravity/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ==========================================
+# 7. SISTEM OPERASI & FILE SEMENTARA
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
