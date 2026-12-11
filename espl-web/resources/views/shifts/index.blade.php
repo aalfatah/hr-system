@@ -10,7 +10,7 @@
                 Input manual atau import CSV jadwal shift terbaru per karyawan &amp; tanggal.
             </div>
         </div>
-        <a href="{{ route('shifts.template') }}" class="btn btn-default btn-sm">
+        <a href="{{ route('shifts.template', ['department_id' => $filters['department_id'], 'shift_date' => $filters['shift_date']]) }}" class="btn btn-default btn-sm">
             <i class="fa-solid fa-download me-1"></i> Download Template CSV
         </a>
     </div>
@@ -37,7 +37,11 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold mb-1">Shift</label>
-                        <input type="text" name="shift_code" class="form-control form-control-sm" placeholder="A / B / C" required>
+                        <select name="shift_code" class="form-select form-select-sm" required>
+                            @foreach($shiftOptions ?? ['Non-Shift', 'A', 'B', 'C'] as $shiftOpt)
+                                <option value="{{ $shiftOpt }}">{{ $shiftOpt }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary btn-sm w-100">Simpan</button>
@@ -53,8 +57,8 @@
                     <div class="col-md-6">
                         <div class="form-check mt-2">
                             <input type="hidden" name="sync_default_shift" value="0">
-                            <input type="checkbox" name="sync_default_shift" value="1" id="syncShiftManual" class="form-check-input" checked>
-                            <label class="form-check-label small" for="syncShiftManual">Sinkronkan ke Shift Default Master Karyawan</label>
+                            <input type="checkbox" name="sync_default_shift" value="1" id="syncShiftManual" class="form-check-input">
+                            <label class="form-check-label small" for="syncShiftManual">Sinkronkan juga ke Shift Default Master Karyawan (opsional)</label>
                         </div>
                     </div>
                 </form>
@@ -69,12 +73,12 @@
                     @csrf
                     <div class="mb-2">
                         <input type="file" name="csv_file" accept=".csv,.txt" class="form-control form-control-sm" required>
-                        <div class="form-text small">Format kolom: <code>NIK,Tanggal,Shift,Jam_Mulai,Jam_Selesai,Catatan</code></div>
+                        <div class="form-text small">Gunakan Template CSV standar admin (mendukung delimiter <code>,</code> atau <code>;</code>, format tanggal <code>YYYY-MM-DD</code> atau <code>DD/MM/YYYY</code>).</div>
                     </div>
                     <div class="form-check mb-2">
                         <input type="hidden" name="sync_default_shift" value="0">
-                        <input type="checkbox" name="sync_default_shift" value="1" id="syncShiftCsv" class="form-check-input" checked>
-                        <label class="form-check-label small" for="syncShiftCsv">Update Shift Default Karyawan</label>
+                        <input type="checkbox" name="sync_default_shift" value="1" id="syncShiftCsv" class="form-check-input">
+                        <label class="form-check-label small" for="syncShiftCsv">Update juga Shift Default Karyawan (opsional)</label>
                     </div>
                     <button type="submit" class="btn btn-success btn-sm">
                         <i class="fa-solid fa-upload me-1"></i> Upload &amp; Import CSV
