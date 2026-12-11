@@ -1,0 +1,389 @@
+/* ============================================================================
+ * e-SPL Design System Layer (KCC Primary Blue #1a4298 + Porto SIG Base)
+ * - Resolves missing :root tokens, font 404s, and text contrast issues
+ * ============================================================================ */
+
+:root {
+  --primary: #1a4298;
+  --primary-hover: #14347a;
+  --primary-active: #0f275c;
+  --primary-soft: #eef2fa;
+  --secondary: #3a5097;
+  --tertiary: #e92027;
+  --quaternary: #202528;
+  --bs-primary: #1a4298;
+  --bs-primary-rgb: 26, 66, 152;
+  --bs-secondary: #6c757d;
+  --bs-success: #28a745;
+  --bs-warning: #ffc107;
+  --bs-danger: #dc3545;
+  --bs-info: #17a2b8;
+  --bs-body-font-family: "SIGText-Regular", Arial, sans-serif;
+  --bs-body-color: #1e293b;
+  --bs-body-bg: #f4f6fa;
+}
+
+@font-face {
+  font-family: "SIGText-Bold";
+  src: url("../fonts/SIGText-Bold.eot");
+  src: url("../fonts/SIGText-Bold.eot#iefix") format("embedded-opentype"),
+       url("../fonts/SIGText-Bold.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "SIGHeadline-Bold";
+  src: url("../fonts/SIGHeadline-Bold.eot");
+  src: url("../fonts/SIGHeadline-Bold.eot#iefix") format("embedded-opentype"),
+       url("../fonts/SIGHeadline-Bold.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+html,
+body {
+  height: auto !important;
+  min-height: 100vh;
+  background-color: #f4f6fa;
+  color: #1e293b;
+  font-family: "SIGText-Regular", Arial, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: "SIGText-Bold", Arial, sans-serif;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+/* Primary Buttons & Badges (#1a4298) */
+.btn-primary {
+  background-color: #1a4298 !important;
+  border-color: #14347a !important;
+  color: #ffffff !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: #14347a !important;
+  border-color: #0f275c !important;
+  color: #ffffff !important;
+}
+
+.btn-primary:active {
+  background-color: #0f275c !important;
+  border-color: #091a40 !important;
+  color: #ffffff !important;
+}
+
+.btn-info {
+  background-color: #17a2b8 !important;
+  border-color: #138496 !important;
+  color: #ffffff !important;
+}
+
+.btn-warning {
+  background-color: #ffc107 !important;
+  border-color: #d39e00 !important;
+  color: #212529 !important;
+}
+
+.btn-default {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+}
+
+.btn-default:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.badge-primary,
+.bg-kcc-primary {
+  background-color: #1a4298 !important;
+  color: #ffffff !important;
+}
+
+.badge-navy,
+.bg-sig-navy {
+  background-color: #1a4298 !important;
+  color: #ffffff !important;
+}
+
+.badge-warning {
+  background-color: #ffc107 !important;
+  color: #212529 !important;
+}
+
+.badge-success {
+  background-color: #28a745 !important;
+  color: #ffffff !important;
+}
+
+.badge-info {
+  background-color: #17a2b8 !important;
+  color: #ffffff !important;
+}
+
+.badge-danger {
+  background-color: #dc3545 !important;
+  color: #ffffff !important;
+}
+
+.badge-secondary {
+  background-color: #64748b !important;
+  color: #ffffff !important;
+}
+
+/* Fix Porto Modal Text Contrast (Point 6) */
+.modal-header.bg-primary,
+.modal-header.bg-danger {
+  color: #ffffff !important;
+}
+
+.modal-header.bg-primary .modal-title,
+.modal-header.bg-danger .modal-title {
+  color: #ffffff !important;
+}
+
+.modal-content,
+.modal-body,
+.modal-body p,
+.modal-body label,
+.modal-body td {
+  color: #1e293b !important;
+}
+
+/* Corporate Top Header & Brand Lockup */
+.espl-topbar {
+  background: #ffffff;
+  border-top: 3px solid #1a4298;
+  border-bottom: 1px solid #dbe2ee;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  z-index: 1030;
+}
+
+.kcc-brand-title {
+  font-family: "SIGHeadline-Bold", "SIGText-Bold", Arial, sans-serif;
+  font-size: 1.25rem;
+  font-style: italic;
+  color: #1a4298;
+  line-height: 1.1;
+  letter-spacing: -0.4px;
+}
+
+.kcc-brand-slash {
+  color: #e92027;
+}
+
+.kcc-brand-sub {
+  font-size: 0.72rem;
+  color: #64748b;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Application Shell & Collapsible Desktop Sidebar */
+.espl-shell {
+  display: flex;
+  min-height: calc(100vh - 61px);
+}
+
+.espl-sidebar {
+  width: 248px;
+  flex: 0 0 248px;
+  background: #ffffff;
+  border-right: 1px solid #dbe2ee;
+  padding: 1rem 0.65rem;
+  transition: width 0.2s ease, flex-basis 0.2s ease, padding 0.2s ease;
+  overflow-x: hidden;
+}
+
+.espl-shell.sidebar-collapsed .espl-sidebar {
+  width: 68px;
+  flex: 0 0 68px;
+  padding: 1rem 0.45rem;
+}
+
+.espl-shell.sidebar-collapsed .espl-sidebar .nav-text,
+.espl-shell.sidebar-collapsed .espl-sidebar .sidebar-section-label,
+.espl-shell.sidebar-collapsed .espl-sidebar .sidebar-footer-card {
+  display: none !important;
+}
+
+.espl-shell.sidebar-collapsed .espl-sidebar ul.nav-list li a {
+  justify-content: center;
+  padding: 10px !important;
+}
+
+.espl-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+}
+
+.espl-sidebar ul.nav-list li a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 9px 12px !important;
+  color: #334155;
+  font-size: 0.88rem;
+  border-radius: 5px;
+  border-bottom: none;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+/* Override Porto chevron :before so layout stays crisp with FA icons */
+.espl-sidebar ul.nav-list li a:before,
+.offcanvas ul.nav-list li a:before {
+  display: none !important;
+  content: none !important;
+}
+
+.espl-sidebar ul.nav-list li a:hover {
+  background-color: #eef2fa;
+  color: #1a4298;
+  text-decoration: none;
+}
+
+.espl-sidebar ul.nav-list li a.active {
+  background-color: #1a4298;
+  color: #ffffff;
+  font-family: "SIGText-Bold", Arial, sans-serif;
+}
+
+.sidebar-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  text-transform: uppercase;
+  padding: 0.5rem 0.5rem 0.25rem;
+}
+
+/* Cards & KPI Surfaces */
+.espl-card {
+  background: #ffffff;
+  border: 1px solid #dbe2ee;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.espl-kpi-card {
+  background: #ffffff;
+  border: 1px solid #dbe2ee;
+  border-left: 4px solid #1a4298;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  padding: 1rem 1.15rem;
+}
+
+.espl-kpi-card.kpi-warning {
+  border-left-color: #ffc107;
+}
+
+.espl-kpi-card.kpi-success {
+  border-left-color: #28a745;
+}
+
+.espl-kpi-value {
+  font-family: "SIGHeadline-Bold", "SIGText-Bold", Arial, sans-serif;
+  font-size: 1.85rem;
+  line-height: 1.15;
+  color: #0f172a;
+}
+
+/* SIG/KCC Data Table with Guaranteed Contrast (Point 6 Fix) */
+.table-stock thead th,
+.table-stock thead td {
+  background-color: #1a4298 !important;
+  color: #ffffff !important;
+  font-family: "SIGText-Bold", Arial, sans-serif;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  border-color: #14347a !important;
+  padding: 0.6rem 0.65rem;
+}
+
+.table-stock tbody td {
+  color: #1e293b !important;
+  background-color: #ffffff;
+  vertical-align: middle;
+  font-size: 0.86rem;
+  padding: 0.55rem 0.65rem;
+}
+
+.table-stock tbody td a {
+  color: #1a4298 !important;
+  text-decoration: none;
+}
+
+.table-stock tbody td a:hover {
+  color: #0f275c !important;
+  text-decoration: underline;
+}
+
+.table-stock tbody td a.btn {
+  color: #ffffff !important;
+  text-decoration: none !important;
+}
+
+.table-stock tbody td a.btn-default,
+.table-stock tbody td a.btn-warning {
+  color: #1e293b !important;
+}
+
+.font-mono-code {
+  font-family: var(--bs-font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+/* Timeline Audit Trail */
+.espl-audit-item {
+  position: relative;
+  padding-left: 1.25rem;
+  padding-bottom: 0.9rem;
+  border-left: 2px solid #dbe2ee;
+}
+
+.espl-audit-item:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.espl-audit-dot {
+  position: absolute;
+  left: -6px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1a4298;
+}
+
+/* Login Centered Viewport (Zero Scroll on Desktop) */
+.espl-login-bg {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #eef2fa 0%, #dbe4f5 100%);
+  padding: 1rem;
+}
+
+.espl-login-hero {
+  background: linear-gradient(155deg, #1a4298 0%, #0f275c 100%);
+  color: #ffffff;
+}
+
+@media (max-width: 991.98px) {
+  .espl-main {
+    padding: 0.9rem;
+  }
+}
