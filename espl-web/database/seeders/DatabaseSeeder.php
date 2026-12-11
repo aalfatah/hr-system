@@ -11,6 +11,16 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+
+        if (app()->isProduction()) {
+            $this->call([
+                AppSettingSeeder::class,
+                UserSeeder::class,
+            ]);
+
+            return;
+        }
+
         $this->call([
             DepartmentSeeder::class,
             AppSettingSeeder::class,
@@ -19,5 +29,13 @@ class DatabaseSeeder extends Seeder
             HolidaySeeder::class,
             SplSampleSeeder::class,
         ]);
+
+        // $this->call([
+        //     DepartmentSeeder::class,
+        //     UserSeeder::class,
+        //     EmployeeSeeder::class,
+        //     HolidaySeeder::class,
+        //     SplSampleSeeder::class,
+        // ]);
     }
 }

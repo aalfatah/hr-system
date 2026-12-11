@@ -101,6 +101,38 @@ Akses aplikasi di `http://127.0.0.1:8000`.
 
 ---
 
+### 3. Deployment Production (Keamanan Akun & Seeder)
+
+Pada environment `APP_ENV=production`, sistem menerapkan proteksi seeder agar data dummy tidak masuk ke database produksi:
+
+1. Atur `APP_ENV=production`, `APP_DEBUG=false`, dan `INTERNAL_API_SECRET` yang kuat (samakan antara `espl-web/.env` dan `espl-engine/.env`).
+2. Isi kredensial Super Admin awal di `espl-web/.env`:
+   ```env
+   SEED_SUPER_ADMIN_NAME="Super Administrator"
+   SEED_SUPER_ADMIN_EMAIL=admin@perusahaan-anda.co.id
+   SEED_SUPER_ADMIN_PASSWORD="PasswordMinimal12Karakter!"
+   ```
+3. Jalankan migrasi & seeder:
+   ```bash
+   php artisan migrate --force
+   php artisan db:seed --force
+   ```
+   Seeder hanya akan membuat **pengaturan awal aplikasi** dan **1 akun `super_admin`** (tanpa user dummy, departemen dummy, karyawan dummy, maupun SPL dummy).
+4. Login ke portal menggunakan akun `super_admin`, lalu buat **Departemen**, **Karyawan**, dan **User** (`admin_dept`, `manager`, `hr_verifier`) melalui menu Admin.
+
+### Akun Demo Lokal (`APP_ENV=local`)
+
+Khusus saat dijalankan di mode lokal (`php artisan migrate --seed`), tersedia akun dummy dengan password default `password123`:
+
+| Role | Email | Departemen |
+| :--- | :--- | :--- |
+| `super_admin` | `super.admin@kccglass.co.id` | *Global (Tanpa Departemen)* |
+| `admin_dept` | `admin.cutting@kccglass.co.id` | `CUTTING` |
+| `manager` | `manager.cutting@kccglass.co.id` | `CUTTING` |
+| `hr_verifier` | `hr.verifier1@kccglass.co.id` | `HR-GA` (Verifikasi Lintas Dept) |
+
+---
+
 ## Menjalankan Automated Tests
 
 ### Rust Engine (`espl-engine`)

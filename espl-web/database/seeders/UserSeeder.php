@@ -12,19 +12,47 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        $departments = Department::pluck('id', 'code');
-        $defaultPassword = Hash::make('password123');
+        $isProduction = app()->isProduction();
 
-        // Exact 3 accounts per role (3 admin_dept, 3 manager, 3 hr_verifier = 9 users)
-        $users = [
-            // Super Admin (tidak terikat departemen mana pun)
+        $superAdminPassword = env('SEED_SUPER_ADMIN_PASSWORD');
+        if ($isProduction && empty($superAdminPassword)) {
+            throw new \RuntimeException(
+                'SEED_SUPER_ADMIN_PASSWORD diisi di .env sebelum menjalankan seeder pada environment production!'
+            );
+        }
+
+        // 1. Buat akun Super Admin
+        User::updateOrCreate(
+            ['email' => env('SEED_SUPER_ADMIN_EMAIL', 'super.admin@kccglass.co.id')],
             [
-                'email' => 'super.admin@kccglass.co.id',
-                'name' => 'Super Administrator',
+                'name' => env('SEED_SUPER_ADMIN_NAME', 'Super Administrator'),
                 'role' => UserRole::SUPER_ADMIN,
                 'department_id' => null,
-                'position' => 'IT & HRIS Super Admin',
-            ],
+                'position' => 'IT & HRIS Administrator',
+                'password' => Hash::make($superAdminPassword ?: env('SEED_DEFAULT_PASSWORD', 'password123')),
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]
+        );
+
+        // 2. Production, (jangan buat akun dummy lain)
+        if ($isProduction) {
+            return;
+        }
+
+        // 3. Di Local / Testing, 9 akun dummy per role
+        $departments = Department::pluck('id', 'code');
+        $defaultPassword = Hash::make(env('SEED_DEFAULT_PASSWORD', 'password123'));
+
+        $users = [
+            // Super Admin (jika tidak ada super admin)
+            // [
+            //     'email' => 'super.admin@kccglass.co.id',
+            //     'name' => 'Super Administrator',
+            //     'role' => UserRole::SUPER_ADMIN,
+            //     'department_id' => null,
+            //     'position' => 'IT & HRIS Super Admin',
+            // ],
 
             // 3 akun admin_dept (masing-masing 1 departemen)
             [
@@ -106,5 +134,6 @@ class UserSeeder extends Seeder
                 ])
             );
         }
+
     }
 }
