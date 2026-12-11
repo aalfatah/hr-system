@@ -25,7 +25,7 @@ flowchart LR
 
 | Komponen | Direktori | Teknologi Utama | Tanggung Jawab |
 | :--- | :--- | :--- | :--- |
-| **Web Portal & Workflow** | `espl-web/` | Laravel 11, PHP 8.2+, Blade, Bootstrap 5, DomPDF, BaconQrCode | Autentikasi, isolasi departemen & RBAC, form e-SPL, multi-stage approval, audit log, cetak PDF + QR, manajemen shift & branding logo |
+| **Web Portal & Workflow** | `espl-web/` | Laravel 11, PHP 8.2+, Blade, Bootstrap 5, DomPDF, BaconQrCode | Autentikasi, isolasi departemen & RBAC, form e-SPL + pop-up approval, audit log, cetak PDF + QR, master karyawan & hari libur, jadwal shift, profil user, & branding logo |
 | **Calculation & Export Engine** | `espl-engine/` | Rust, Axum `0.7`, `chrono-tz` (`Asia/Jakarta`), `rust_decimal`, `rust_xlsxwriter`, `sqlx` | Perhitungan jam bersih/potongan istirahat bertingkat/indeks lembur (`1.5x`–`4x`), validasi kuota & bentrok jam, serta generasi binary `.xlsx` |
 
 ---
@@ -33,20 +33,24 @@ flowchart LR
 ## Fitur Utama
 
 - **Isolasi Departemen & Granular RBAC**:
-  - Role `super_admin` (lintas departemen, manajemen user, departemen, hak akses checkbox granular, dan kustomisasi logo Navbar/Login/Kop PDF).
+  - Role `super_admin` (tanpa departemen / global: manajemen user, departemen, hak akses checkbox granular, Master Karyawan Lembur, Master Hari Libur, dan kustomisasi logo Navbar/Login/Kop PDF).
   - Role `admin_dept`, `manager`, dan `hr_verifier` dengan kebijakan ketat pada `SplRequestPolicy`.
+  - Menu **Profil & Ubah Password** (`/profile`) untuk seluruh pengguna aktif.
 - **Perhitungan Lembur Presisi (`Asia/Jakarta`)**:
   - Mendukung hari kerja (`REGULAR`), akhir pekan/libur nasional (`HOLIDAY`), lembur lintas tengah malam (*cross-midnight*), potongan istirahat bertingkat, pembulatan 0.5 jam, dan pratinjau real-time via Rust Engine.
   - Pencegahan otomatis bentrok jam lembur pada tanggal & karyawan yang sama.
-- **Alur Approval Dinamis & Opsional per Departemen**:
-  - Pemilihan pejabat *Diperintahkan Oleh* (1–2) dan *Disetujui Oleh* (1–2) yang terfilter ketat dari departemen terkait.
+- **Alur Approval Dinamis via Pop-up Sebelum Submit**:
+  - Pemilihan pejabat *Diperintahkan Oleh* (1–2) dan *Disetujui Oleh* (1–2) dari departemen terkait melalui modal pop-up saat klik **Simpan & Submit**.
   - Audit trail lengkap (`spl_approval_logs`) beserta catatan wajib saat *Reject* dan penguncian permanen pada status `VERIFIED_HR`.
 - **Cetak PDF Resmi & Verifikasi Digital**:
-  - Template A4 (`KGI-FO-HR-0001`) dengan kop dinamis, kolom NIK, kolom paraf/persetujuan karyawan, blok tanda tangan dinamis, dan QR Code token tanda tangan digital.
+  - Template A4 (`KGI-FO-HR-0001`) dengan kop dinamis, kolom `NIK` karyawan, label paraf persetujuan + `NIK` pada kolom TTD karyawan, blok tanda tangan dinamis, dan QR Code token tanda tangan digital.
 - **Verifikasi HR & Export Excel**:
-  - Input jam realisasi oleh Verifikator HR, hitung ulang otomatis via Rust, dan ekspor `.xlsx` rapi sesuai filter cut-off (16–15), departemen, status, dan pencarian.
-- **Manajemen Jadwal Shift**:
-  - Input manual dan impor CSV jadwal shift karyawan per departemen.
+  - Input jam realisasi oleh Verifikator HR, hitung ulang otomatis via Rust, dan ekspor `.xlsx` rapi sesuai filter cut-off (16–15), departemen, status, dan pencarian (mendukung PostgreSQL via `/internal/export` maupun SQLite via `/internal/export-rows`).
+- **Master Karyawan Lembur & Master Hari Libur (Khusus Super Admin)**:
+  - **Master Karyawan** (`/employees`): CRUD data karyawan lembur (terhubung ke Departemen & Shift Default, bukan pembuatan akun login), filter departemen/shift/status, serta impor CSV.
+  - **Master Hari Libur** (`/holidays`): CRUD tanggal libur nasional/cuti bersama/perusahaan, filter tahun/tipe, preset hari libur nasional (`2025`–`2027`), dan impor CSV.
+- **Manajemen Jadwal Shift Standar Admin**:
+  - Input manual dengan dropdown shift (terpisah secara default dari Shift Default Master Karyawan agar revisi jadwal harian tidak merusak master), unduh template CSV terisi daftar karyawan departemen, serta impor CSV fleksibel (mendukung UTF-8 BOM, delimiter `,`/`;`, dan format tanggal `YYYY-MM-DD` / `DD/MM/YYYY`).
 
 ---
 
@@ -146,6 +150,7 @@ cargo test
 cd espl-web
 php vendor/phpunit/phpunit/phpunit --testdox
 ```
+*(Jika `.env` menggunakan `APP_ENV=production`, jalankan dengan `APP_ENV=testing` di shell sebelum perintah di atas.)*
 
 ---
 
