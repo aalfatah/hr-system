@@ -56,16 +56,27 @@
             @auth
                 <div class="d-flex align-items-center gap-2 gap-md-3">
                     <div class="text-end d-none d-md-flex">
-                        <div class="fw-bold text-dark" style="font-size: 0.86rem; line-height: 1.2;">
-                            {{ auth()->user()->name }}
-                        </div>
-                        <div class="d-flex align-items-center justify-content-end gap-1">
-                            <span class="badge badge-primary" style="font-size: 0.7rem;">{{ auth()->user()->role->label() }}</span>
+                        <a href="{{ route('profile.edit') }}"
+                        class="d-none d-md-flex align-items-center gap-2 text-decoration-none"
+                        title="Buka Profil & Ubah Password">
+                            <span class="fw-bold text-dark text-nowrap" style="font-size: 0.86rem;">
+                                {{ auth()->user()->name }}
+                            </span>
+                            <span class="badge badge-primary" style="font-size: 0.7rem;">
+                                {{ auth()->user()->role->label() }}
+                            </span>
                             @if(auth()->user()->department)
-                                <span class="badge badge-secondary" style="font-size: 0.7rem;">{{ auth()->user()->department->code }}</span>
+                                <span class="badge badge-secondary" style="font-size: 0.7rem;">
+                                    {{ auth()->user()->department->code }}
+                                </span>
                             @endif
-                        </div>
+                        </a>
                     </div>
+
+                    <a href="{{ route('profile.edit') }}" class="btn btn-default btn-sm" title="Profil & Password">
+                        <i class="fa-solid fa-user-gear"></i>
+                        <span class="d-none d-md-inline ms-1">Profil</span>
+                    </a>
 
                     <form method="POST" action="{{ route('logout') }}" class="m-0">
                         @csrf

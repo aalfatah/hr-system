@@ -41,8 +41,25 @@
         </li>
     @endif
 
-    @if(auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('departments.manage') || auth()->user()?->hasPermission('settings.manage'))
+    @if(auth()->user()?->isSuperAdmin() || auth()->user()?->hasPermission('users.manage') || auth()->user()?->hasPermission('departments.manage') || auth()->user()?->hasPermission('settings.manage'))
         <li class="sidebar-section-label mt-2">Administrasi</li>
+    @endif
+
+    @if(auth()->user()?->isSuperAdmin())
+        <li>
+            <a href="{{ route('employees.index') }}" title="Master Karyawan Lembur"
+               class="{{ request()->routeIs('employees.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-address-book fa-fw"></i>
+                <span class="nav-text">Master Karyawan</span>
+            </a>
+        </li>
+        <li>
+            <a href="{{ route('holidays.index') }}" title="Master Hari Libur"
+               class="{{ request()->routeIs('holidays.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-calendar-check fa-fw"></i>
+                <span class="nav-text">Master Hari Libur</span>
+            </a>
+        </li>
     @endif
 
     @if(auth()->user()?->hasPermission('users.manage'))
@@ -74,4 +91,13 @@
             </a>
         </li>
     @endif
+
+    <li class="sidebar-section-label mt-2">Akun Saya</li>
+    <li>
+        <a href="{{ route('profile.edit') }}" title="Profil & Ubah Password"
+           class="{{ request()->routeIs('profile.*') ? 'active' : '' }}">
+            <i class="fa-solid fa-id-card fa-fw"></i>
+            <span class="nav-text">Profil &amp; Password</span>
+        </a>
+    </li>
 </ul>

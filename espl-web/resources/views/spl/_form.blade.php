@@ -105,64 +105,6 @@
         </div>
     </div>
 
-    <!-- Konfigurasi Persetujuan Bertahap / Opsional per Departemen -->
-    <div class="espl-card p-3 mb-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="m-0 fw-bold" style="font-size: 0.9rem;">
-                <i class="fa-solid fa-signature text-primary me-1"></i> Alur Approval
-            </h6>
-            <span class="small text-muted">Kolom Opsional (Level 2) yang kosong otomatis disembunyikan saat cetak PDF.</span>
-        </div>
-        <div class="row g-2">
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 1 (Wajib)</label>
-                <select name="order_by_1_user_id" class="form-select form-select-sm">
-                    @if(auth()->user()->isSuperAdmin())
-                        <option value="">-- Pilih Approval --</option>
-                    @endif
-                    @foreach($approverCandidates ?? [] as $cand)
-                        <option value="{{ $cand->id }}" @selected((string) $initialOb1 === (string) $cand->id)>
-                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 2 <span class="text-muted">(Opsional)</span></label>
-                <select name="order_by_2_user_id" class="form-select form-select-sm">
-                    <option value="">-- Pilih Approval --</option>
-                    @foreach($approverCandidates ?? [] as $cand)
-                        <option value="{{ $cand->id }}" @selected((string) $initialOb2 === (string) $cand->id)>
-                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold mb-1">Disetujui Oleh 1 (Manajer)</label>
-                <select name="approved_by_1_user_id" class="form-select form-select-sm">
-                    <option value="">-- Pilih Approval --</option>
-                    @foreach($approverCandidates ?? [] as $cand)
-                        <option value="{{ $cand->id }}" @selected((string) $initialAp1 === (string) $cand->id)>
-                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-12 col-md-3">
-                <label class="form-label small fw-bold mb-1">Disetujui Oleh 2 <span class="text-muted">(Opsional)</span></label>
-                <select name="approved_by_2_user_id" class="form-select form-select-sm">
-                    <option value="">-- Pilih Approval --</option>
-                    @foreach($approverCandidates ?? [] as $cand)
-                        <option value="{{ $cand->id }}" @selected((string) $initialAp2 === (string) $cand->id)>
-                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-        </div>
-    </div>
-
     <!-- Daftar Karyawan Lembur + Multi-Employee Picker + Bulk Jam -->
     <div class="espl-card p-3 mb-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -271,17 +213,91 @@
 
     <div id="previewContainer" class="mb-3 d-none"></div>
 
+    <input type="hidden" name="action" id="splActionInput" value="draft">
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <a href="{{ route('spl.index') }}" class="btn btn-default btn-sm">
             <i class="fa-solid fa-arrow-left me-1"></i> Kembali
         </a>
         <div class="d-flex gap-2">
-            <button type="submit" name="action" value="draft" class="btn btn-default btn-sm">
+            <button type="button" id="btnSaveDraft" class="btn btn-default btn-sm">
                 <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Draft
             </button>
-            <button type="submit" name="action" value="submit" class="btn btn-primary btn-sm">
+            <button type="button" id="btnOpenApprovalModal" class="btn btn-primary btn-sm">
                 <i class="fa-solid fa-paper-plane me-1"></i> Simpan &amp; Submit
             </button>
+        </div>
+    </div>
+
+    <!-- Modal Pop-up Pemilihan Approval Sebelum Submit SPL -->
+    <div class="modal fade" id="approvalSelectionModal" tabindex="-1" aria-labelledby="approvalSelectionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title m-0 fs-6" id="approvalSelectionModalLabel">
+                        <i class="fa-solid fa-signature me-2"></i>Pilih Pejabat Approval Sebelum Submit SPL
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="approvalModalAlert" class="alert alert-danger py-2 small d-none mb-3"></div>
+                    <p class="small text-muted mb-3">
+                        Pilih pejabat approval departemen <strong>{{ $department?->name }}</strong>. Kolom Opsional (Level 2) yang tidak dipilih otomatis disembunyikan saat cetak PDF.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 1 <span class="text-danger">*</span></label>
+                            <select name="order_by_1_user_id" id="modalOrderBy1" class="form-select form-select-sm">
+                                <option value="">-- Pilih Approval --</option>
+                                @foreach($approverCandidates ?? [] as $cand)
+                                    <option value="{{ $cand->id }}" @selected((string) $initialOb1 === (string) $cand->id)>
+                                        {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 2 <span class="text-muted">(Opsional)</span></label>
+                            <select name="order_by_2_user_id" id="modalOrderBy2" class="form-select form-select-sm">
+                                <option value="">-- Pilih Approval --</option>
+                                @foreach($approverCandidates ?? [] as $cand)
+                                    <option value="{{ $cand->id }}" @selected((string) $initialOb2 === (string) $cand->id)>
+                                        {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Disetujui Oleh 1 (Manajer) <span class="text-danger">*</span></label>
+                            <select name="approved_by_1_user_id" id="modalApprovedBy1" class="form-select form-select-sm">
+                                <option value="">-- Pilih Approval --</option>
+                                @foreach($approverCandidates ?? [] as $cand)
+                                    <option value="{{ $cand->id }}" @selected((string) $initialAp1 === (string) $cand->id)>
+                                        {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Disetujui Oleh 2 <span class="text-muted">(Opsional)</span></label>
+                            <select name="approved_by_2_user_id" id="modalApprovedBy2" class="form-select form-select-sm">
+                                <option value="">-- Pilih Approval --</option>
+                                @foreach($approverCandidates ?? [] as $cand)
+                                    <option value="{{ $cand->id }}" @selected((string) $initialAp2 === (string) $cand->id)>
+                                        {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" id="btnConfirmSubmitSpl" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-paper-plane me-1"></i> Konfirmasi &amp; Submit SPL
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </form>
@@ -620,6 +636,40 @@
     document.getElementById('btnPreviewCalc').addEventListener('click', runPreview);
     dateInput.addEventListener('change', updateHolidayHint);
     updateHolidayHint();
+
+    const splFormEl = document.getElementById('splForm');
+    const actionInput = document.getElementById('splActionInput');
+    const approvalModalEl = document.getElementById('approvalSelectionModal');
+    const approvalAlert = document.getElementById('approvalModalAlert');
+
+    document.getElementById('btnSaveDraft').addEventListener('click', function () {
+        if (!splFormEl.reportValidity()) return;
+        actionInput.value = 'draft';
+        splFormEl.submit();
+    });
+
+    document.getElementById('btnOpenApprovalModal').addEventListener('click', function () {
+        if (!splFormEl.reportValidity()) return;
+        if (approvalAlert) {
+            approvalAlert.classList.add('d-none');
+            approvalAlert.textContent = '';
+        }
+        bootstrap.Modal.getOrCreateInstance(approvalModalEl).show();
+    });
+
+    document.getElementById('btnConfirmSubmitSpl').addEventListener('click', function () {
+        const ob1 = document.getElementById('modalOrderBy1')?.value || '';
+        const ap1 = document.getElementById('modalApprovedBy1')?.value || '';
+
+        if (!ob1 || !ap1) {
+            approvalAlert.textContent = 'Harap pilih pejabat "Diperintahkan Oleh 1" dan "Disetujui Oleh 1 (Manajer)" sebelum submit SPL.';
+            approvalAlert.classList.remove('d-none');
+            return;
+        }
+
+        actionInput.value = 'submit';
+        splFormEl.submit();
+    });
 })();
 </script>
 @endpush

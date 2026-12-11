@@ -5,8 +5,11 @@ use App\Http\Controllers\AdminSettingController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\HrVerificationController;
 use App\Http\Controllers\OvertimePreviewController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShiftScheduleController;
 use App\Http\Controllers\SplApprovalController;
 use App\Http\Controllers\SplPrintController;
@@ -53,11 +56,33 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/hr/export', [HrVerificationController::class, 'exportExcel'])->name('hr.export');
     Route::get('/hr/export', [HrVerificationController::class, 'exportExcel'])->name('hr.export.download');
 
+    // Master Karyawan Lembur (Admin Dept / HR / Super Admin)
+    Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+    Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
+    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+    Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
+    Route::post('/employees/import', [EmployeeController::class, 'importCsv'])->name('employees.import');
+    Route::get('/employees/template', [EmployeeController::class, 'downloadTemplate'])->name('employees.template');
+
     // Jadwal Shift Karyawan (Admin Dept / HR / Super Admin)
     Route::get('/shifts', [ShiftScheduleController::class, 'index'])->name('shifts.index');
     Route::post('/shifts', [ShiftScheduleController::class, 'store'])->name('shifts.store');
     Route::post('/shifts/import', [ShiftScheduleController::class, 'import'])->name('shifts.import');
     Route::get('/shifts/template', [ShiftScheduleController::class, 'downloadTemplate'])->name('shifts.template');
+
+    // Master Hari Libur (Super Admin & HR Verifier)
+    Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays.index');
+    Route::post('/holidays', [HolidayController::class, 'store'])->name('holidays.store');
+    Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->name('holidays.update');
+    Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
+    Route::post('/holidays/preset', [HolidayController::class, 'importPreset'])->name('holidays.preset');
+    Route::post('/holidays/import', [HolidayController::class, 'importCsv'])->name('holidays.import');
+    Route::get('/holidays/template', [HolidayController::class, 'downloadTemplate'])->name('holidays.template');
+
+    // Profil & Ubah Password (Semua User)
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 
     // Panel Super Admin: Departemen, User + Checkbox Hak Akses, Logo & Kop Cetak
     Route::prefix('admin')->name('admin.')->group(function (): void {
