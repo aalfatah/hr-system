@@ -49,6 +49,11 @@ class Employee extends Model
         return $this->hasMany(SplItem::class);
     }
 
+    public function shiftSchedules(): HasMany
+    {
+        return $this->hasMany(ShiftSchedule::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

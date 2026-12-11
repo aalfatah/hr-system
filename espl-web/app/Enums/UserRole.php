@@ -52,6 +52,8 @@ enum UserRole: string
             'hr.export' => 'Export Laporan Excel HR (.xlsx)',
             'spl.print' => 'Cetak Dokumen PDF SPL',
             'shift.manage' => 'Kelola & Import Jadwal Shift',
+            'employees.manage' => 'Kelola Master Karyawan Lembur',
+            'holidays.manage' => 'Kelola Master Hari Libur',
             'users.manage' => 'Manajemen User & Hak Akses',
             'departments.manage' => 'Manajemen Departemen',
             'settings.manage' => 'Pengaturan Logo & Kop Cetak PDF',
