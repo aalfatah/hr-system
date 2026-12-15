@@ -23,6 +23,15 @@ flowchart LR
     Rust -.->|Read-Only PostgreSQL| DB
 ```
 
+
+### Diagram Architecture
+
+[![Architecture diagram of aalfatah/hr-system](https://gitdiagram.com/aalfatah/hr-system/diagram.png)](https://gitdiagram.com/aalfatah/hr-system?utm_source=readme&utm_medium=picture)
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/aalfatah/hr-system?utm_source=readme&utm_medium=badge)
+
+---
+
 | Komponen | Direktori | Teknologi Utama | Tanggung Jawab |
 | :--- | :--- | :--- | :--- |
 | **Web Portal & Workflow** | `espl-web/` | Laravel 11, PHP 8.2+, Blade, Bootstrap 5, DomPDF, BaconQrCode | Autentikasi, isolasi departemen & RBAC, form e-SPL + pop-up approval, audit log, cetak PDF + QR, master karyawan & hari libur, jadwal shift, profil user, & branding logo |
