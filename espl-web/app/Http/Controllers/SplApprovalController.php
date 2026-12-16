@@ -30,40 +30,54 @@ class SplApprovalController extends Controller
             $logNote = $notes !== '' ? $notes : 'Disetujui.';
 
             if ($step === 'ORDER_BY_1') {
+                $updates['order_by_1_user_id'] = $splRequest->order_by_1_user_id ?: $actor->id;
+                $updates['order_by_1_name'] = $actor->name;
+                $updates['order_by_1_pos'] = $actor->position ?: $actor->role->label();
                 $updates['order_by_1_at'] = $now;
-                if (! empty($splRequest->order_by_2_name)) {
+
+                if (! empty($splRequest->order_by_2_user_id) || ! empty($splRequest->order_by_2_name)) {
                     $updates['current_approval_step'] = 'ORDER_BY_2';
                     $finalReached = false;
-                    $logNote = "Approval Tahap Order 1 oleh {$actor->name}. Menunggu Order 2.";
+                    $logNote = "Diperintahkan Oleh 1 oleh {$actor->name}. Menunggu Diperintahkan Oleh 2 ({$splRequest->order_by_2_name}).";
                 } else {
                     $updates['current_approval_step'] = 'APPROVED_BY_1';
                     $finalReached = false;
-                    $logNote = "Approval Tahap Order 1 oleh {$actor->name}. Menunggu Approval Manajer.";
+                    $nextName = $splRequest->approved_by_1_name ?: 'Manajer Departemen';
+                    $logNote = "Diperintahkan Oleh 1 oleh {$actor->name}. Menunggu Disetujui Oleh 1 ({$nextName}).";
                 }
             } elseif ($step === 'ORDER_BY_2') {
+                $updates['order_by_2_user_id'] = $splRequest->order_by_2_user_id ?: $actor->id;
+                $updates['order_by_2_name'] = $actor->name;
+                $updates['order_by_2_pos'] = $actor->position ?: $actor->role->label();
                 $updates['order_by_2_at'] = $now;
                 $updates['current_approval_step'] = 'APPROVED_BY_1';
                 $finalReached = false;
-                $logNote = "Approval Tahap Order 2 oleh {$actor->name}. Menunggu Approval Manajer.";
-            } elseif ($step === 'APPROVED_BY_1' && ! empty($splRequest->approved_by_2_name) && ! $actor->isSuperAdmin()) {
+                $nextName = $splRequest->approved_by_1_name ?: 'Manajer Departemen';
+                $logNote = "Diperintahkan Oleh 2 oleh {$actor->name}. Menunggu Disetujui Oleh 1 ({$nextName}).";
+            } elseif ($step === 'APPROVED_BY_1' && (! empty($splRequest->approved_by_2_user_id) || ! empty($splRequest->approved_by_2_name))) {
                 $updates['approved_by_1_user_id'] = $splRequest->approved_by_1_user_id ?: $actor->id;
-                $updates['approved_by_1_name'] = $splRequest->approved_by_1_name ?: $actor->name;
-                $updates['approved_by_1_pos'] = $splRequest->approved_by_1_pos ?: ($actor->position ?: $actor->role->label());
+                $updates['approved_by_1_name'] = $actor->name;
+                $updates['approved_by_1_pos'] = $actor->position ?: $actor->role->label();
                 $updates['approved_by_1_at'] = $now;
                 $updates['current_approval_step'] = 'APPROVED_BY_2';
                 $finalReached = false;
-                $logNote = "Disetujui Level 1 oleh {$actor->name}. Menunggu Persetujuan Level 2 ({$splRequest->approved_by_2_name}).";
+                $logNote = "Disetujui Oleh 1 oleh {$actor->name}. Menunggu Disetujui Oleh 2 ({$splRequest->approved_by_2_name}).";
             } else {
-                // Tahap akhir persetujuan Manajer -> APPROVED_MANAGER
-                if ($splRequest->approved_by_1_at === null) {
-                    $updates['approved_by_1_user_id'] = $splRequest->approved_by_1_user_id ?: $actor->id;
-                    $updates['approved_by_1_name'] = $splRequest->approved_by_1_name ?: $actor->name;
-                    $updates['approved_by_1_pos'] = $splRequest->approved_by_1_pos ?: ($actor->position ?: $actor->role->label());
-                    $updates['approved_by_1_at'] = $now;
-                }
-                if (! empty($splRequest->approved_by_2_name) && $splRequest->approved_by_2_at === null) {
+                // Tahap akhir persetujuan Departemen (APPROVED_BY_1 tunggal atau APPROVED_BY_2) -> APPROVED_MANAGER
+                if ($step === 'APPROVED_BY_2') {
+                    $updates['approved_by_2_user_id'] = $splRequest->approved_by_2_user_id ?: $actor->id;
+                    $updates['approved_by_2_name'] = $actor->name;
+                    $updates['approved_by_2_pos'] = $actor->position ?: $actor->role->label();
                     $updates['approved_by_2_at'] = $now;
+                    $logNote = "Disetujui Oleh 2 oleh {$actor->name}. Seluruh approval departemen selesai, menunggu Verifikasi HR.";
+                } else {
+                    $updates['approved_by_1_user_id'] = $splRequest->approved_by_1_user_id ?: $actor->id;
+                    $updates['approved_by_1_name'] = $actor->name;
+                    $updates['approved_by_1_pos'] = $actor->position ?: $actor->role->label();
+                    $updates['approved_by_1_at'] = $now;
+                    $logNote = "Disetujui Oleh 1 oleh {$actor->name}. Menunggu Verifikasi HR.";
                 }
+
                 $updates['status'] = SplStatus::APPROVED_MANAGER;
                 $updates['current_approval_step'] = 'COMPLETED';
                 $updates['manager_approved_by'] = $actor->id;

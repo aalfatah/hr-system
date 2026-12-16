@@ -24,6 +24,10 @@ class SplPrintController extends Controller
         $splRequest->load([
             'department',
             'creator',
+            'orderBy1User',
+            'orderBy2User',
+            'approvedBy1User',
+            'approvedBy2User',
             'managerApprover',
             'rejector',
             'hrVerifier',
@@ -43,20 +47,15 @@ class SplPrintController extends Controller
         $qrDataUri = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
 
         $printConfig = AppSetting::printConfig();
-        $logoDataUri = null;
-        if (! empty($printConfig['logo_path'])) {
-            $fullLogoPath = public_path($printConfig['logo_path']);
-            if (File::exists($fullLogoPath)) {
-                $ext = strtolower(pathinfo($fullLogoPath, PATHINFO_EXTENSION));
-                $mime = match ($ext) {
-                    'svg' => 'image/svg+xml',
-                    'jpg', 'jpeg' => 'image/jpeg',
-                    'webp' => 'image/webp',
-                    default => 'image/png',
-                };
-                $logoDataUri = 'data:'.$mime.';base64,'.base64_encode(File::get($fullLogoPath));
-            }
-        }
+        $logoDataUri = $this->toImageDataUri($printConfig['logo_path'] ?? null);
+
+        $signatures = [
+            'order_by_1' => $this->toImageDataUri(($splRequest->orderBy1User ?? $splRequest->creator)?->signature_path),
+            'order_by_2' => $this->toImageDataUri($splRequest->orderBy2User?->signature_path),
+            'approved_by_1' => $this->toImageDataUri(($splRequest->approvedBy1User ?? $splRequest->managerApprover)?->signature_path),
+            'approved_by_2' => $this->toImageDataUri(($splRequest->approvedBy2User ?? $splRequest->managerApprover)?->signature_path),
+            'hr_verifier' => $this->toImageDataUri($splRequest->hrVerifier?->signature_path),
+        ];
 
         $pdf = Pdf::loadView('pdf.spl-print', [
             'splRequest' => $splRequest,
@@ -64,6 +63,7 @@ class SplPrintController extends Controller
             'verifyUrl' => $verifyUrl,
             'printConfig' => $printConfig,
             'logoDataUri' => $logoDataUri,
+            'signatures' => $signatures,
         ])->setPaper('a4', 'portrait');
 
         $filename = $splRequest->spl_number.'.pdf';
@@ -75,31 +75,71 @@ class SplPrintController extends Controller
         return $pdf->stream($filename);
     }
 
-    public function verifySignature(string $token): JsonResponse
+    private function toImageDataUri(?string $relativePath): ?string
+    {
+        if (! $relativePath) {
+            return null;
+        }
+
+        $fullPath = public_path($relativePath);
+        if (! File::exists($fullPath)) {
+            return null;
+        }
+
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'svg' => 'image/svg+xml',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            default => 'image/png',
+        };
+
+        return 'data:'.$mime.';base64,'.base64_encode(File::get($fullPath));
+    }
+
+    public function verifySignature(Request $request, string $token): JsonResponse|Response
     {
         $splRequest = SplRequest::query()
-            ->with(['department', 'creator', 'managerApprover', 'hrVerifier'])
+            ->with(['department', 'creator', 'managerApprover', 'hrVerifier', 'items'])
             ->where('digital_signature_token', $token)
             ->where('status', SplStatus::VERIFIED_HR)
             ->first();
 
         if (! $splRequest) {
-            return response()->json([
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'verified' => false,
+                    'message' => 'Token verifikasi digital tidak ditemukan atau SPL belum berstatus VERIFIED_HR.',
+                ], 404);
+            }
+
+            return response()->view('spl.verify-signature', [
                 'verified' => false,
-                'message' => 'Token verifikasi digital tidak ditemukan atau SPL belum berstatus VERIFIED_HR.',
+                'splRequest' => null,
+                'token' => $token,
+                'brandConfig' => AppSetting::printConfig(),
             ], 404);
         }
 
-        return response()->json([
+        if ($request->expectsJson()) {
+            return response()->json([
+                'verified' => true,
+                'spl_number' => $splRequest->spl_number,
+                'department' => $splRequest->department?->code,
+                'overtime_date' => $splRequest->overtime_date->toDateString(),
+                'status' => $splRequest->status->value,
+                'ordered_by' => $splRequest->creator?->name,
+                'approved_by' => $splRequest->managerApprover?->name,
+                'verified_by_hr' => $splRequest->hrVerifier?->name,
+                'hr_verified_at' => optional($splRequest->hr_verified_at)->timezone('Asia/Jakarta')->toIso8601String(),
+            ]);
+        }
+
+        return response()->view('spl.verify-signature', [
             'verified' => true,
-            'spl_number' => $splRequest->spl_number,
-            'department' => $splRequest->department?->code,
-            'overtime_date' => $splRequest->overtime_date->toDateString(),
-            'status' => $splRequest->status->value,
-            'ordered_by' => $splRequest->creator?->name,
-            'approved_by' => $splRequest->managerApprover?->name,
-            'verified_by_hr' => $splRequest->hrVerifier?->name,
-            'hr_verified_at' => optional($splRequest->hr_verified_at)->timezone('Asia/Jakarta')->toIso8601String(),
-        ]);
+            'splRequest' => $splRequest,
+            'token' => $token,
+            'brandConfig' => AppSetting::printConfig(),
+        ], 200);
     }
 }

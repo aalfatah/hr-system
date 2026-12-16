@@ -109,7 +109,8 @@
         .sig-box { border: 1.5px solid #000000; }
         .sig-box th, .sig-box td { border: 1px solid #000000; padding: 3px 4px; text-align: center; }
 
-        .sign-cell { height: 44px; vertical-align: bottom; }
+        .sign-cell { height: 52px; vertical-align: middle; text-align: center; padding: 3px 4px !important; }
+        .sign-img { max-height: 60px; max-width: 140px; width: auto; height: auto; display: block; margin: 0 auto; }
         .stamp-approved { color: #065f46; font-weight: bold; font-size: 8px; }
         .stamp-rejected { color: #b91c1c; font-weight: bold; font-size: 8px; }
         .stamp-pending { color: #64748b; font-size: 7.5px; }
@@ -299,11 +300,15 @@
                         <tr>
                             <!-- Diperintahkan 1 -->
                             <td class="sign-cell">
-                                @if ($splRequest->order_by_1_at || $splRequest->submitted_at)
-                                    <div class="stamp-approved">Telah Disetujui</div>
-                                    <div class="stamp-time mono">{{ ($splRequest->order_by_1_at ?? $splRequest->submitted_at)->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                @if ($splRequest->order_by_1_at)
+                                    @if (!empty($signatures['order_by_1']))
+                                        <img src="{{ $signatures['order_by_1'] }}" alt="TTD" class="sign-img">
+                                    @else
+                                        <div class="stamp-approved">Telah Disetujui</div>
+                                        <div class="stamp-time mono">{{ $splRequest->order_by_1_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                    @endif
                                 @else
-                                    <div class="stamp-pending">Draft</div>
+                                    <div class="stamp-pending">{{ $splRequest->status->value === 'DRAFT' ? 'Draft' : 'Menunggu' }}</div>
                                 @endif
                             </td>
 
@@ -311,8 +316,12 @@
                             @if ($hasOb2)
                                 <td class="sign-cell">
                                     @if ($splRequest->order_by_2_at)
-                                        <div class="stamp-approved">Telah Disetujui</div>
-                                        <div class="stamp-time mono">{{ $splRequest->order_by_2_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                        @if (!empty($signatures['order_by_2']))
+                                            <img src="{{ $signatures['order_by_2'] }}" alt="TTD" class="sign-img">
+                                        @else
+                                            <div class="stamp-approved">Telah Disetujui</div>
+                                            <div class="stamp-time mono">{{ $splRequest->order_by_2_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                        @endif
                                     @else
                                         <div class="stamp-pending">Menunggu</div>
                                     @endif
@@ -320,11 +329,19 @@
                             @endif
 
                             <!-- Disetujui 1 -->
+                            @php
+                                $ap1ApprovedAt = $splRequest->approved_by_1_at
+                                    ?? ($splRequest->approved_by_1_user_id === null ? $splRequest->manager_approved_at : null);
+                            @endphp
                             <td class="sign-cell">
-                                @if ($splRequest->approved_by_1_at || $splRequest->manager_approved_at)
-                                    <div class="stamp-approved">Telah Disetujui</div>
-                                    <div class="stamp-time mono">{{ ($splRequest->approved_by_1_at ?? $splRequest->manager_approved_at)->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
-                                @elseif ($splRequest->rejected_at)
+                                @if ($ap1ApprovedAt)
+                                    @if (!empty($signatures['approved_by_1']))
+                                        <img src="{{ $signatures['approved_by_1'] }}" alt="TTD" class="sign-img">
+                                    @else
+                                        <div class="stamp-approved">Telah Disetujui</div>
+                                        <div class="stamp-time mono">{{ $ap1ApprovedAt->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                    @endif
+                                @elseif ($splRequest->status->value === 'REJECTED' && $splRequest->rejected_at)
                                     <div class="stamp-rejected">Ditolak</div>
                                     <div class="stamp-time mono">{{ $splRequest->rejected_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
                                 @else
@@ -335,11 +352,16 @@
                             <!-- Disetujui 2 (Opsional) -->
                             @if ($hasAp2)
                                 <td class="sign-cell">
-                                    @if ($splRequest->approved_by_2_at || $splRequest->manager_approved_at)
-                                        <div class="stamp-approved">Telah Disetujui</div>
-                                        <div class="stamp-time mono">{{ ($splRequest->approved_by_2_at ?? $splRequest->manager_approved_at)->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
-                                    @elseif ($splRequest->rejected_at)
+                                    @if ($splRequest->approved_by_2_at)
+                                        @if (!empty($signatures['approved_by_2']))
+                                            <img src="{{ $signatures['approved_by_2'] }}" alt="TTD" class="sign-img">
+                                        @else
+                                            <div class="stamp-approved">Telah Disetujui</div>
+                                            <div class="stamp-time mono">{{ $splRequest->approved_by_2_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                        @endif
+                                    @elseif ($splRequest->status->value === 'REJECTED' && $splRequest->rejected_at && $ap1ApprovedAt)
                                         <div class="stamp-rejected">Ditolak</div>
+                                        <div class="stamp-time mono">{{ $splRequest->rejected_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
                                     @else
                                         <div class="stamp-pending">Menunggu</div>
                                     @endif
@@ -352,7 +374,7 @@
                             @if ($hasOb2)
                                 <td>{{ $splRequest->order_by_2_pos ?: 'Atasan' }}</td>
                             @endif
-                            <td>{{ $splRequest->approved_by_1_pos ?: ($splRequest->managerApprover?->position ?? 'Manajer Departemen') }}</td>
+                            <td>{{ $splRequest->approved_by_1_pos ?: ($splRequest->managerApprover?->position ?? 'Manager Departemen') }}</td>
                             @if ($hasAp2)
                                 <td>{{ $splRequest->approved_by_2_pos ?: 'Pimpinan' }}</td>
                             @endif
@@ -389,13 +411,16 @@
                                         <td style="border: none; padding: 0; width: 42px; text-align: center; vertical-align: middle;">
                                             <img src="{{ $qrDataUri }}" alt="QR" style="width: 38px; height: 38px;">
                                         </td>
-                                        <td style="border: none; padding: 0 0 0 4px; text-align: left; vertical-align: bottom;">
+                                        <td style="border: none; padding: 0 0 0 4px; text-align: center; vertical-align: middle;">
                                             @if ($splRequest->hr_verified_at)
-                                                <div class="stamp-approved">Verified HR</div>
-                                                <div class="stamp-time mono">{{ $splRequest->hr_verified_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                                @if (!empty($signatures['hr_verifier']))
+                                                    <img src="{{ $signatures['hr_verifier'] }}" alt="TTD HR" style="max-height: 40px; max-width: 96px; width: auto; height: auto; display: block; margin: 0 auto;">
+                                                @else
+                                                    <div class="stamp-approved">Verified HR</div>
+                                                    <div class="stamp-time mono">{{ $splRequest->hr_verified_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }}</div>
+                                                @endif
                                             @else
-                                                <div class="stamp-pending">Verified HR</div>
-                                                <div class="stamp-time">Belum diverifikasi</div>
+                                                <div class="stamp-pending">Belum diverifikasi</div>
                                             @endif
                                         </td>
                                     </tr>
@@ -420,9 +445,9 @@
         <div>1. Waktu lembur dilakukan berdasarkan persetujuan karyawan dan perintah resmi perusahaan sesuai ketentuan perundang-undangan yang berlaku.</div>
         <div>2. Waktu kerja lembur maksimal 4 (empat) jam dalam 1 (satu) hari dan 18 (delapan belas) jam dalam 1 (satu) minggu, tidak termasuk lembur pada hari istirahat mingguan atau hari libur.</div>
         @if ($splRequest->digital_signature_token)
-            <div class="mono" style="margin-top: 2px; font-size: 6.8px; color: #334155;">
+            <!-- <div class="mono" style="margin-top: 2px; font-size: 6.8px; color: #334155;">
                 Digital Sign Ref: {{ substr($splRequest->digital_signature_token, 0, 24) }}... | Verifikasi: {{ $verifyUrl }}
-            </div>
+            </div> -->
         @endif
     </div>
 </body>

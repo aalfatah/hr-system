@@ -28,19 +28,16 @@
             @endcan
 
             @can('submit', $splRequest)
-                <form method="POST" action="{{ route('spl.submit', $splRequest) }}" class="m-0">
-                    @csrf
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-paper-plane me-1"></i> Submit
-                    </button>
-                </form>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#submitApprovalModal">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Submit
+                </button>
             @endcan
 
             @can('approve', $splRequest)
                 <form method="POST" action="{{ route('spl.approve', $splRequest) }}" class="m-0">
                     @csrf
                     <button type="submit" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-check me-1"></i> Approve Manajer
+                        <i class="fa-solid fa-check me-1"></i> Approve
                     </button>
                 </form>
             @endcan
@@ -53,7 +50,7 @@
 
             @can('verify', $splRequest)
                 <a href="{{ route('hr.verification.show', $splRequest) }}" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-user-check me-1"></i> Isi Realisasi &amp; Verifikasi HR
+                    <i class="fa-solid fa-user-check me-1"></i> Verifikasi HR
                 </a>
             @endcan
 
@@ -116,6 +113,91 @@
                         <span class="text-muted">Uraian Tugas Kerja Lembur:</span>
                         <div class="fw-bold mt-1">{{ $splRequest->reason }}</div>
                     </div>
+                </div>
+            </div>
+
+            <!-- Alur Approval Berurutan -->
+            <div class="espl-card p-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h6 class="m-0 fw-bold" style="font-size: 0.92rem;">
+                        <i class="fa-solid fa-list-check text-primary me-1"></i> Alur Approval
+                    </h6>
+                    @if($splRequest->status->value === 'SUBMITTED')
+                        @php $awaitedUser = $splRequest->expectedApproverUser(); @endphp
+                        <span class="badge bg-warning-subtle text-muted border border-warning-subtle" style="font-size: 0.74rem;">
+                            Menunggu: {{ $splRequest->currentApprovalStageLabel() }}
+                            @if($awaitedUser) — {{ $awaitedUser->name }} @endif
+                        </span>
+                    @endif
+                </div>
+                <div class="row g-2 small">
+                    @php
+                        $stages = [
+                            [
+                                'label' => 'Diperintahkan Oleh 1',
+                                'name' => $splRequest->order_by_1_name ?: ($splRequest->creator?->name ?? '-'),
+                                'pos' => $splRequest->order_by_1_pos ?: ($splRequest->creator?->position ?? ''),
+                                'at' => $splRequest->order_by_1_at,
+                                'active' => $splRequest->status->value === 'SUBMITTED' && $splRequest->current_approval_step === 'ORDER_BY_1',
+                            ],
+                        ];
+                        if (! empty($splRequest->order_by_2_name)) {
+                            $stages[] = [
+                                'label' => 'Diperintahkan Oleh 2',
+                                'name' => $splRequest->order_by_2_name,
+                                'pos' => $splRequest->order_by_2_pos ?? '',
+                                'at' => $splRequest->order_by_2_at,
+                                'active' => $splRequest->status->value === 'SUBMITTED' && $splRequest->current_approval_step === 'ORDER_BY_2',
+                            ];
+                        }
+                        if (! empty($splRequest->approved_by_1_name) || $splRequest->approved_by_1_at) {
+                            $stages[] = [
+                                'label' => 'Disetujui Oleh 1',
+                                'name' => $splRequest->approved_by_1_name ?: ($splRequest->managerApprover?->name ?? '-'),
+                                'pos' => $splRequest->approved_by_1_pos ?: ($splRequest->managerApprover?->position ?? ''),
+                                'at' => $splRequest->approved_by_1_at,
+                                'active' => $splRequest->status->value === 'SUBMITTED' && ($splRequest->current_approval_step === 'APPROVED_BY_1' || empty($splRequest->current_approval_step)),
+                            ];
+                        }
+                        if (! empty($splRequest->approved_by_2_name)) {
+                            $stages[] = [
+                                'label' => 'Disetujui Oleh 2',
+                                'name' => $splRequest->approved_by_2_name,
+                                'pos' => $splRequest->approved_by_2_pos ?? '',
+                                'at' => $splRequest->approved_by_2_at,
+                                'active' => $splRequest->status->value === 'SUBMITTED' && $splRequest->current_approval_step === 'APPROVED_BY_2',
+                            ];
+                        }
+                        $stages[] = [
+                            'label' => 'Diketahui HR',
+                            'name' => $splRequest->hrVerifier?->name ?? 'Verifikator HR',
+                            'pos' => 'Departemen HR',
+                            'at' => $splRequest->hr_verified_at,
+                            'active' => $splRequest->status->value === 'APPROVED_MANAGER',
+                        ];
+                    @endphp
+                    @foreach($stages as $st)
+                        <div class="col-6 col-md">
+                            <div class="p-2 border rounded h-100 {{ $st['active'] ? 'border-warning bg-warning-subtle' : ($st['at'] ? 'border-success-subtle bg-light' : 'bg-white') }}">
+                                <div class="text-muted" style="font-size: 0.7rem;">{{ $st['label'] }}</div>
+                                <div class="fw-bold text-dark">{{ $st['name'] }}</div>
+                                @if(!empty($st['pos']))
+                                    <div class="text-muted" style="font-size: 0.7rem;">{{ $st['pos'] }}</div>
+                                @endif
+                                <div class="mt-1">
+                                    @if($st['at'])
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem;">
+                                            Selesai &bull; {{ $st['at']->timezone('Asia/Jakarta')->format('d/m H:i') }}
+                                        </span>
+                                    @elseif($st['active'])
+                                        <span class="badge bg-warning text-dark" style="font-size: 0.68rem;">Giliran Saat Ini</span>
+                                    @else
+                                        <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">Menunggu</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
 
@@ -211,6 +293,87 @@
         </div>
     </div>
 
+    <!-- Modal Pilih Approval Line Sebelum Submit dari Halaman Detail Draft -->
+    @can('submit', $splRequest)
+        @php
+            $showOb1 = old('order_by_1_user_id', $splRequest->order_by_1_user_id ?: auth()->id());
+            $showOb2 = old('order_by_2_user_id', $splRequest->order_by_2_user_id);
+            $showAp1 = old('approved_by_1_user_id', $splRequest->approved_by_1_user_id);
+            $showAp2 = old('approved_by_2_user_id', $splRequest->approved_by_2_user_id);
+        @endphp
+        <div class="modal fade" id="submitApprovalModal" tabindex="-1" aria-labelledby="submitApprovalModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <form method="POST" action="{{ route('spl.submit', $splRequest) }}" id="submitApprovalForm" class="modal-content">
+                    @csrf
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title text-white m-0 fs-6" id="submitApprovalModalLabel">
+                            <i class="fa-solid fa-signature me-2"></i>Pilih Approval Sebelum Submit SPL
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="submitApprovalAlert" class="alert alert-danger py-2 small d-none mb-3"></div>
+                        <p class="small text-muted mb-3">
+                            Pilih approval departemen <strong>{{ $splRequest->department?->name }}</strong> untuk SPL <strong>{{ $splRequest->spl_number }}</strong>. Kolom Opsional (Level 2) yang tidak dipilih otomatis disembunyikan saat cetak PDF.
+                        </p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 1 <span class="text-danger">*</span></label>
+                                <select name="order_by_1_user_id" id="showModalOrderBy1" class="form-select form-select-sm" required>
+                                    <option value="">-- Pilih Approval --</option>
+                                    @foreach($approverCandidates ?? [] as $cand)
+                                        <option value="{{ $cand->id }}" @selected((string) $showOb1 === (string) $cand->id)>
+                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 2 <span class="text-muted">(Opsional)</span></label>
+                                <select name="order_by_2_user_id" id="showModalOrderBy2" class="form-select form-select-sm">
+                                    <option value="">-- Pilih Approval --</option>
+                                    @foreach($approverCandidates ?? [] as $cand)
+                                        <option value="{{ $cand->id }}" @selected((string) $showOb2 === (string) $cand->id)>
+                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-bold mb-1">Disetujui Oleh 1 (Manajer) <span class="text-danger">*</span></label>
+                                <select name="approved_by_1_user_id" id="showModalApprovedBy1" class="form-select form-select-sm" required>
+                                    <option value="">-- Pilih Approval --</option>
+                                    @foreach($approverCandidates ?? [] as $cand)
+                                        <option value="{{ $cand->id }}" @selected((string) $showAp1 === (string) $cand->id)>
+                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-bold mb-1">Disetujui Oleh 2 <span class="text-muted">(Opsional)</span></label>
+                                <select name="approved_by_2_user_id" id="showModalApprovedBy2" class="form-select form-select-sm">
+                                    <option value="">-- Pilih Approval --</option>
+                                    @foreach($approverCandidates ?? [] as $cand)
+                                        <option value="{{ $cand->id }}" @selected((string) $showAp2 === (string) $cand->id)>
+                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fa-solid fa-paper-plane me-1"></i> Konfirmasi &amp; Submit SPL
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endcan
+
     <!-- Modal Reject Manajer (Wajib Catatan) -->
     @can('reject', $splRequest)
         <div class="modal fade" id="rejectSplModal" tabindex="-1" aria-labelledby="rejectSplModalLabel" aria-hidden="true">
@@ -235,3 +398,26 @@
         </div>
     @endcan
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const form = document.getElementById('submitApprovalForm');
+    if (!form) return;
+
+    form.addEventListener('submit', function (e) {
+        const ob1 = document.getElementById('showModalOrderBy1')?.value || '';
+        const ap1 = document.getElementById('showModalApprovedBy1')?.value || '';
+        const alertBox = document.getElementById('submitApprovalAlert');
+
+        if (!ob1 || !ap1) {
+            e.preventDefault();
+            if (alertBox) {
+                alertBox.textContent = 'Harap pilih "Diperintahkan Oleh 1" dan "Disetujui Oleh 1 (Manajer)" sebelum submit SPL.';
+                alertBox.classList.remove('d-none');
+            }
+        }
+    });
+})();
+</script>
+@endpush

@@ -131,6 +131,10 @@ class SplRequestController extends Controller
         $splRequest->load([
             'department',
             'creator',
+            'orderBy1User',
+            'orderBy2User',
+            'approvedBy1User',
+            'approvedBy2User',
             'managerApprover',
             'rejector',
             'hrVerifier',
@@ -146,6 +150,7 @@ class SplRequestController extends Controller
 
         return view('spl.show', [
             'splRequest' => $splRequest,
+            'approverCandidates' => $this->getApproverCandidates($splRequest->department_id),
         ]);
     }
 
@@ -386,6 +391,14 @@ class SplRequestController extends Controller
     {
         $this->authorize('submit', $splRequest);
 
+        $approverValidated = $request->validate([
+            'order_by_1_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'order_by_2_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'approved_by_1_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'approved_by_2_user_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+        $this->validateDepartmentApprovers($approverValidated, $splRequest->department_id);
+
         $splRequest->load('items');
         $itemsPayload = $splRequest->items->map(fn (SplItem $item): array => [
             'employee_id' => $item->employee_id,
@@ -406,9 +419,10 @@ class SplRequestController extends Controller
         );
         $calcByEmp = $calculation['items_by_employee'];
 
-        DB::transaction(function () use ($request, $splRequest, $calcByEmp): void {
+        DB::transaction(function () use ($request, $splRequest, $calcByEmp, $approverValidated): void {
             $now = now('Asia/Jakarta');
             $fromStatus = $splRequest->status;
+            $actor = $request->user();
 
             foreach ($splRequest->items as $item) {
                 $meta = $calcByEmp[$item->employee_id] ?? [];
@@ -418,10 +432,28 @@ class SplRequestController extends Controller
                 ]);
             }
 
-            $splRequest->update([
+            $hasExplicitApprovers = $request->hasAny([
+                'order_by_1_user_id',
+                'order_by_2_user_id',
+                'approved_by_1_user_id',
+                'approved_by_2_user_id',
+            ]);
+
+            $stageInput = $hasExplicitApprovers
+                ? $approverValidated
+                : [
+                    'order_by_1_user_id' => $splRequest->order_by_1_user_id,
+                    'order_by_2_user_id' => $splRequest->order_by_2_user_id,
+                    'approved_by_1_user_id' => $splRequest->approved_by_1_user_id,
+                    'approved_by_2_user_id' => $splRequest->approved_by_2_user_id,
+                ];
+
+            $approvalFields = $this->resolveApprovalStageFields($stageInput, $actor, true, $now);
+
+            $splRequest->update(array_merge([
                 'status' => SplStatus::SUBMITTED,
                 'submitted_at' => $now,
-            ]);
+            ], $approvalFields));
 
             SplApprovalLog::create([
                 'spl_request_id' => $splRequest->id,
@@ -562,6 +594,11 @@ class SplRequestController extends Controller
             'approved_by_2_name' => $ap2?->name,
             'approved_by_2_pos' => $ap2 ? ($ap2->position ?: $ap2->role->label()) : null,
             'approved_by_2_at' => null,
+            'manager_approved_by' => null,
+            'manager_approved_at' => null,
+            'rejected_by' => null,
+            'rejected_at' => null,
+            'rejection_note' => null,
         ];
     }
 

@@ -116,6 +116,26 @@ class SplRequest extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function orderBy1User(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'order_by_1_user_id');
+    }
+
+    public function orderBy2User(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'order_by_2_user_id');
+    }
+
+    public function approvedBy1User(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_1_user_id');
+    }
+
+    public function approvedBy2User(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_2_user_id');
+    }
+
     public function managerApprover(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_approved_by');
@@ -146,6 +166,49 @@ class SplRequest extends Model
     public function isImmutable(): bool
     {
         return $this->status === SplStatus::VERIFIED_HR;
+    }
+
+    public function expectedApproverUserIdForCurrentStep(): ?int
+    {
+        if ($this->status !== SplStatus::SUBMITTED) {
+            return null;
+        }
+
+        $step = $this->current_approval_step ?: 'APPROVED_BY_1';
+
+        return match ($step) {
+            'ORDER_BY_1' => $this->order_by_1_user_id ? (int) $this->order_by_1_user_id : null,
+            'ORDER_BY_2' => $this->order_by_2_user_id ? (int) $this->order_by_2_user_id : null,
+            'APPROVED_BY_1' => $this->approved_by_1_user_id ? (int) $this->approved_by_1_user_id : null,
+            'APPROVED_BY_2' => $this->approved_by_2_user_id ? (int) $this->approved_by_2_user_id : null,
+            default => null,
+        };
+    }
+
+    public function currentApprovalStageLabel(): string
+    {
+        return match ($this->current_approval_step ?: 'APPROVED_BY_1') {
+            'ORDER_BY_1' => 'Diperintahkan Oleh 1',
+            'ORDER_BY_2' => 'Diperintahkan Oleh 2',
+            'APPROVED_BY_1' => 'Disetujui Oleh 1',
+            'APPROVED_BY_2' => 'Disetujui Oleh 2',
+            'COMPLETED' => 'Selesai Approval Departemen',
+            'REJECTED' => 'Ditolak',
+            default => 'Approval Departemen',
+        };
+    }
+
+    public function expectedApproverUser(): ?User
+    {
+        $step = $this->current_approval_step ?: 'APPROVED_BY_1';
+
+        return match ($step) {
+            'ORDER_BY_1' => $this->orderBy1User,
+            'ORDER_BY_2' => $this->orderBy2User,
+            'APPROVED_BY_1' => $this->approvedBy1User,
+            'APPROVED_BY_2' => $this->approvedBy2User,
+            default => null,
+        };
     }
 
     /**

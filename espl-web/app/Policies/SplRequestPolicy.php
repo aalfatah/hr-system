@@ -148,23 +148,35 @@ class SplRequestPolicy
             return $immutable;
         }
 
+        if (! $splRequest->status instanceof SplStatus || ! $splRequest->status->isApprovableByManager()) {
+            return Response::deny(
+                "Pejabat approval hanya dapat {$verb} SPL ketika status berstatus SUBMITTED."
+            );
+        }
+
+        if (! $user->isSuperAdmin() && ! $user->belongsToDepartment($splRequest->department_id)) {
+            return Response::deny("Anda hanya dapat {$verb} SPL milik departemen Anda sendiri.");
+        }
+
+        $expectedApproverId = $splRequest->expectedApproverUserIdForCurrentStep();
+        if ($expectedApproverId !== null) {
+            if ($user->id !== $expectedApproverId) {
+                $stageLabel = $splRequest->currentApprovalStageLabel();
+
+                return Response::deny(
+                    "Menunggu giliran approval berurutan ({$stageLabel}) oleh pejabat yang ditunjuk pada jalur approval."
+                );
+            }
+
+            return Response::allow();
+        }
+
         if (! $user->hasPermission($permission)) {
             return Response::deny("Anda tidak memiliki izin untuk {$verb} pengajuan SPL.");
         }
 
-        if (! $user->isSuperAdmin()) {
-            if (! $user->isManager()) {
-                return Response::deny("Hanya Manajer Departemen yang berwenang {$verb} pengajuan SPL.");
-            }
-            if (! $user->belongsToDepartment($splRequest->department_id)) {
-                return Response::deny("Anda hanya dapat {$verb} SPL milik departemen Anda sendiri.");
-            }
-        }
-
-        if (! $splRequest->status instanceof SplStatus || ! $splRequest->status->isApprovableByManager()) {
-            return Response::deny(
-                "Manajer hanya dapat {$verb} SPL ketika status berstatus SUBMITTED."
-            );
+        if (! $user->isSuperAdmin() && ! $user->isManager()) {
+            return Response::deny("Hanya Manajer Departemen yang berwenang {$verb} pengajuan SPL.");
         }
 
         return Response::allow();
