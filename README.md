@@ -23,7 +23,6 @@ flowchart LR
     Rust -.->|Read-Only PostgreSQL| DB
 ```
 
-
 ### Diagram Architecture
 
 [![Architecture diagram of aalfatah/hr-system](https://gitdiagram.com/aalfatah/hr-system/diagram.png)](https://gitdiagram.com/aalfatah/hr-system?utm_source=readme&utm_medium=picture)
@@ -34,7 +33,7 @@ flowchart LR
 
 | Komponen | Direktori | Teknologi Utama | Tanggung Jawab |
 | :--- | :--- | :--- | :--- |
-| **Web Portal & Workflow** | `espl-web/` | Laravel 11, PHP 8.2+, Blade, Bootstrap 5, DomPDF, BaconQrCode | Autentikasi, isolasi departemen & RBAC, form e-SPL + pop-up approval, audit log, cetak PDF + QR, master karyawan & hari libur, jadwal shift, profil user, & branding logo |
+| **Web Portal & Workflow** | [`espl-web/`](espl-web/README.md) | Laravel 11, PHP 8.2+, Blade, Bootstrap 5, DomPDF, BaconQrCode | Autentikasi, isolasi departemen & RBAC, form e-SPL + pop-up approval, approval berurutan per tahap, profil & TTD digital user, audit log, cetak PDF + QR, master karyawan & hari libur, jadwal shift, & branding logo |
 | **Calculation & Export Engine** | `espl-engine/` | Rust, Axum `0.7`, `chrono-tz` (`Asia/Jakarta`), `rust_decimal`, `rust_xlsxwriter`, `sqlx` | Perhitungan jam bersih/potongan istirahat bertingkat/indeks lembur (`1.5x`–`4x`), validasi kuota & bentrok jam, serta generasi binary `.xlsx` |
 
 ---
@@ -42,24 +41,25 @@ flowchart LR
 ## Fitur Utama
 
 - **Isolasi Departemen & Granular RBAC**:
-  - Role `super_admin` (tanpa departemen / global: manajemen user, departemen, hak akses checkbox granular, Master Karyawan Lembur, Master Hari Libur, dan kustomisasi logo Navbar/Login/Kop PDF).
+  - Role `super_admin` (*global* / tanpa `department_id`): manajemen user, departemen, checkbox hak akses granular, **Master Karyawan Lembur** (`/employees`), **Master Hari Libur** (`/holidays`), dan kustomisasi logo Navbar/Login/Kop PDF (`/admin/settings`).
   - Role `admin_dept`, `manager`, dan `hr_verifier` dengan kebijakan ketat pada `SplRequestPolicy`.
-  - Menu **Profil & Ubah Password** (`/profile`) untuk seluruh pengguna aktif.
+- **Alur Approval Berurutan Ketat & Pop-up Sebelum Submit**:
+  - Pemilihan pejabat approval departemen terkait (*Diperintahkan Oleh 1–2* dan *Disetujui Oleh 1–2*) melalui modal pop-up saat klik **Simpan & Submit**.
+  - Validasi urutan ketat berdasarkan `user_id` pada tahap aktif (`ORDER_BY_1` → `ORDER_BY_2` → `APPROVED_BY_1` → `APPROVED_BY_2`). Meskipun dua user berada dalam departemen dan jabatan/role `manager` yang sama, keduanya tidak dapat saling mendahului atau melewati level.
+  - Panel **Alur Approval Berurutan** pada detail SPL, audit trail lengkap (`spl_approval_logs`), catatan wajib saat *Reject*, serta penguncian permanen (*immutable*) pada status `VERIFIED_HR`.
+- **Profil Akun, Ubah Password & Tanda Tangan Digital User**:
+  - Menu **Profil & Password** (`/profile`) tersedia bagi seluruh pengguna aktif untuk memperbarui nama/jabatan, mengganti kata sandi, serta mengunggah/menghapus gambar tanda tangan digital (`public/uploads/signatures/`).
+- **Cetak PDF Resmi (`KGI-FO-HR-0001`) & Verifikasi QR**:
+  - Template A4 dengan kop dinamis, kolom `NIK` karyawan, tanda persetujuan + `NIK` karyawan, QR Code verifikasi tanda tangan digital (`/verify/{token}`), serta blok tanda tangan pejabat.
+  - Gambar TTD masing-masing pejabat/verifikator hanya tampil setelah tahap tersebut benar-benar disetujui/diverifikasi; saat masih menunggu hanya menampilkan status *Menunggu* / *Belum diverifikasi*, dan bila TTD diunggah gambarnya tampil utuh tanpa teks stamp menumpuk.
 - **Perhitungan Lembur Presisi (`Asia/Jakarta`)**:
-  - Mendukung hari kerja (`REGULAR`), akhir pekan/libur nasional (`HOLIDAY`), lembur lintas tengah malam (*cross-midnight*), potongan istirahat bertingkat, pembulatan 0.5 jam, dan pratinjau real-time via Rust Engine.
-  - Pencegahan otomatis bentrok jam lembur pada tanggal & karyawan yang sama.
-- **Alur Approval Dinamis via Pop-up Sebelum Submit**:
-  - Pemilihan pejabat *Diperintahkan Oleh* (1–2) dan *Disetujui Oleh* (1–2) dari departemen terkait melalui modal pop-up saat klik **Simpan & Submit**.
-  - Audit trail lengkap (`spl_approval_logs`) beserta catatan wajib saat *Reject* dan penguncian permanen pada status `VERIFIED_HR`.
-- **Cetak PDF Resmi & Verifikasi Digital**:
-  - Template A4 (`KGI-FO-HR-0001`) dengan kop dinamis, kolom `NIK` karyawan, label paraf persetujuan + `NIK` pada kolom TTD karyawan, blok tanda tangan dinamis, dan QR Code token tanda tangan digital.
+  - Mendukung hari kerja (`REGULAR`), akhir pekan/libur (`HOLIDAY`), lembur lintas tengah malam (*cross-midnight*), potongan istirahat bertingkat, pembulatan 0.5 jam, validasi bentrok jam pada tanggal & karyawan yang sama, serta pratinjau real-time via Rust Engine.
 - **Verifikasi HR & Export Excel**:
   - Input jam realisasi oleh Verifikator HR, hitung ulang otomatis via Rust, dan ekspor `.xlsx` rapi sesuai filter cut-off (16–15), departemen, status, dan pencarian (mendukung PostgreSQL via `/internal/export` maupun SQLite via `/internal/export-rows`).
-- **Master Karyawan Lembur & Master Hari Libur (Khusus Super Admin)**:
-  - **Master Karyawan** (`/employees`): CRUD data karyawan lembur (terhubung ke Departemen & Shift Default, bukan pembuatan akun login), filter departemen/shift/status, serta impor CSV.
-  - **Master Hari Libur** (`/holidays`): CRUD tanggal libur nasional/cuti bersama/perusahaan, filter tahun/tipe, preset hari libur nasional (`2025`–`2027`), dan impor CSV.
-- **Manajemen Jadwal Shift Standar Admin**:
-  - Input manual dengan dropdown shift (terpisah secara default dari Shift Default Master Karyawan agar revisi jadwal harian tidak merusak master), unduh template CSV terisi daftar karyawan departemen, serta impor CSV fleksibel (mendukung UTF-8 BOM, delimiter `,`/`;`, dan format tanggal `YYYY-MM-DD` / `DD/MM/YYYY`).
+- **Master Karyawan, Master Hari Libur & Jadwal Shift**:
+  - **Master Karyawan** (`/employees`, khusus Super Admin): CRUD data karyawan lembur (terhubung ke Departemen & Shift Default, bukan pembuatan akun login), filter departemen/shift/status, serta impor CSV.
+  - **Master Hari Libur** (`/holidays`, khusus Super Admin): CRUD tanggal libur nasional/cuti bersama/perusahaan, filter tahun/tipe, preset nasional (`2025`–`2027`), dan impor CSV.
+  - **Jadwal Shift** (`/shifts`): dropdown pilihan shift, pemisahan opsional dari Shift Default Master Karyawan agar revisi jadwal harian tidak menimpa master, template CSV terisi karyawan departemen, serta impor CSV (UTF-8 BOM, delimiter `,`/`;`/`\t`, multi-format tanggal).
 
 ---
 
@@ -67,17 +67,20 @@ flowchart LR
 
 ```text
 .
-├── espl-web/                 # Aplikasi Web Laravel 11
-│   ├── app/                  # Controllers, Models, Policies, Services, Enums
+├── espl-web/                 # Aplikasi Web Laravel 11 (lihat espl-web/README.md)
+│   ├── app/                  # Controllers, Models, Policies, Services, Enums, Support
 │   ├── database/             # Migrations & Seeders
 │   ├── resources/views/      # Blade UI & Template PDF (spl-print.blade.php)
 │   └── tests/                # PHPUnit Feature & Unit Tests
 ├── espl-engine/              # Microservice Internal Rust (Axum)
-│   ├── src/                  # overtime.rs, export.rs, handlers.rs, middleware.rs
+│   ├── src/                  # overtime.rs, export.rs, handlers.rs, middleware.rs, models.rs
 │   └── tests/                # Golden Tests (golden_tests.rs)
-├── docs/
-│   └── TEST_CASES.json       # Golden test scenarios untuk verifikasi rumus Rust
-└── .github/workflows/ci.yml  # GitHub Actions CI
+└── docs/
+    ├── ARCHITECTURE_RULES.md
+    ├── DESIGN_TOKENS.md
+    ├── GOLDEN_TESTS.json
+    ├── MIGRATION_SPEC.md
+    └── WINDOWS_DEPLOYMENT_GUIDE.md
 ```
 
 ---
@@ -87,7 +90,7 @@ flowchart LR
 ### Prasyarat
 - **PHP >= 8.2** & **Composer**
 - **Rust & Cargo** (stable toolchain)
-- **PostgreSQL** (produksi/penuh) atau **SQLite** (pengembangan lokal cepat)
+- **PostgreSQL 16+** (produksi/penuh) atau **SQLite** (pengembangan lokal cepat)
 
 ### 1. Jalankan `espl-engine` (Rust Service)
 
@@ -110,15 +113,15 @@ php artisan key:generate
 php artisan migrate --seed
 php artisan serve
 ```
-Akses aplikasi di `http://127.0.0.1:8000`.
+Akses aplikasi di `http://127.0.0.1:8000`. Detail lengkap perintah artisan, konfigurasi `.env`, dan struktur modul `espl-web` dapat dibaca di [`espl-web/README.md`](espl-web/README.md).
 
 ---
 
-### 3. Deployment Production (Keamanan Akun & Seeder)
+### 3. Deployment Production
 
-Pada environment `APP_ENV=production`, sistem menerapkan proteksi seeder agar data dummy tidak masuk ke database produksi:
+Pada environment `APP_ENV=production`, seeder otomatis memproteksi database agar data dummy tidak ikut masuk:
 
-1. Atur `APP_ENV=production`, `APP_DEBUG=false`, dan `INTERNAL_API_SECRET` yang kuat (samakan antara `espl-web/.env` dan `espl-engine/.env`).
+1. Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_TIMEZONE=Asia/Jakarta`, serta `INTERNAL_API_SECRET` yang kuat dan identik pada `espl-web/.env` dan `espl-engine/.env`.
 2. Isi kredensial Super Admin awal di `espl-web/.env`:
    ```env
    SEED_SUPER_ADMIN_NAME="Super Administrator"
@@ -129,9 +132,10 @@ Pada environment `APP_ENV=production`, sistem menerapkan proteksi seeder agar da
    ```bash
    php artisan migrate --force
    php artisan db:seed --force
+   php artisan config:cache && php artisan route:cache && php artisan view:cache
    ```
-   Seeder hanya akan membuat **pengaturan awal aplikasi** dan **1 akun `super_admin`** (tanpa user dummy, departemen dummy, karyawan dummy, maupun SPL dummy).
-4. Login ke portal menggunakan akun `super_admin`, lalu buat **Departemen**, **Karyawan**, dan **User** (`admin_dept`, `manager`, `hr_verifier`) melalui menu Admin.
+   Seeder di mode `production` hanya membuat **pengaturan awal aplikasi** dan **1 akun `super_admin`**.
+4. Untuk panduan deployment di server Windows LAN, lihat [`docs/WINDOWS_DEPLOYMENT_GUIDE.md`](docs/WINDOWS_DEPLOYMENT_GUIDE.md).
 
 ### Akun Demo Lokal (`APP_ENV=local`)
 
@@ -157,9 +161,12 @@ cargo test
 ### Laravel Web (`espl-web`)
 ```bash
 cd espl-web
-php vendor/phpunit/phpunit/phpunit --testdox
+# Linux/macOS:
+APP_ENV=testing php vendor/phpunit/phpunit/phpunit --testdox
+
+# Windows PowerShell:
+$env:APP_ENV='testing'; php vendor\phpunit\phpunit\phpunit --testdox
 ```
-*(Jika `.env` menggunakan `APP_ENV=production`, jalankan dengan `APP_ENV=testing` di shell sebelum perintah di atas.)*
 
 ---
 
@@ -167,7 +174,7 @@ php vendor/phpunit/phpunit/phpunit --testdox
 
 | Method | Endpoint | Fungsi |
 | :--- | :--- | :--- |
-| `GET` | `/internal/health` | Pemeriksaan status layanan & zona waktu |
+| `GET` | `/internal/health` | Pemeriksaan status layanan & zona waktu (`Asia/Jakarta`) |
 | `POST` | `/internal/calculate` | Kalkulasi jam lembur, potongan istirahat, indeks, dan validasi bentrok |
 | `POST` | `/internal/export` | Ekspor `.xlsx` langsung dari PostgreSQL (read-only) |
 | `POST` | `/internal/export-rows` | Ekspor `.xlsx` dari payload baris pre-fetched |
