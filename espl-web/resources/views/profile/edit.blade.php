@@ -94,5 +94,102 @@
                 </form>
             </div>
         </div>
+
+        <!-- Upload Tanda Tangan Digital (TTD) untuk Cetak PDF e-SPL -->
+        <div class="col-12">
+            <div class="espl-card p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="m-0" style="font-size: 1rem;">
+                            <i class="fa-solid fa-signature text-primary me-1"></i> Tanda Tangan Digital (Cetak PDF e-SPL)
+                        </h5>
+                        <div class="text-muted small">
+                            Tanda tangan ini akan otomatis tampil pada kolom <strong>Diperintahkan Oleh</strong>, <strong>Disetujui Oleh</strong>, atau <strong>Diketahui Oleh (Verifikator HR)</strong> di dokumen cetak PDF e-SPL setelah Anda menyetujui/memverifikasi SPL.
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('profile.signature.update') }}" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="row g-3 align-items-center">
+                        <div class="col-12 col-md-7">
+                            <label for="signature_file" class="form-label small fw-bold">
+                                Upload Gambar Tanda Tangan (PNG Transparan disarankan / JPG / WEBP / SVG, Maks 2MB)
+                            </label>
+                            <input type="file" id="signature_file" name="signature_file"
+                                   accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                   class="form-control form-control-sm">
+
+                            @if(!empty($user->signature_path))
+                                <div class="form-check mt-2">
+                                    <input type="hidden" name="remove_signature" value="0">
+                                    <input type="checkbox" name="remove_signature" value="1" id="removeSignatureCheck" class="form-check-input">
+                                    <label class="form-check-label small text-danger" for="removeSignatureCheck">
+                                        Hapus tanda tangan tersimpan
+                                    </label>
+                                </div>
+                            @endif
+
+                            <div class="mt-3">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-upload me-1"></i> Simpan Tanda Tangan
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-5">
+                            <div class="border rounded bg-white p-3 text-center">
+                                <div class="small text-muted mb-2">Pratinjau Tanda Tangan</div>
+                                <div id="signaturePreviewWrap" class="{{ empty($user->signature_path) ? 'd-none' : '' }}">
+                                    <img id="signaturePreviewImg"
+                                         src="{{ !empty($user->signature_path) ? asset($user->signature_path) : '' }}"
+                                         alt="Pratinjau TTD"
+                                         style="max-height: 75px; max-width: 220px; width: auto; height: auto; object-fit: contain;">
+                                </div>
+                                <div id="signatureEmptyText" class="{{ !empty($user->signature_path) ? 'd-none' : '' }} text-muted small py-3">
+                                    <i class="fa-regular fa-image me-1"></i> Belum ada tanda tangan diunggah
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const fileInput = document.getElementById('signature_file');
+    const removeCheck = document.getElementById('removeSignatureCheck');
+    const previewWrap = document.getElementById('signaturePreviewWrap');
+    const previewImg = document.getElementById('signaturePreviewImg');
+    const emptyText = document.getElementById('signatureEmptyText');
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                previewImg.src = ev.target.result;
+                previewWrap.classList.remove('d-none');
+                emptyText.classList.add('d-none');
+                if (removeCheck) removeCheck.checked = false;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (removeCheck) {
+        removeCheck.addEventListener('change', function () {
+            previewWrap.classList.toggle('d-none', this.checked);
+            emptyText.classList.toggle('d-none', !this.checked);
+        });
+    }
+})();
+</script>
+@endpush

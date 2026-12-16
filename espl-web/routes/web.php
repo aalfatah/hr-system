@@ -83,6 +83,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+    Route::put('/profile/signature', [ProfileController::class, 'updateSignature'])->name('profile.signature.update');
 
     // Panel Super Admin: Departemen, User + Checkbox Hak Akses, Logo & Kop Cetak
     Route::prefix('admin')->name('admin.')->group(function (): void {
