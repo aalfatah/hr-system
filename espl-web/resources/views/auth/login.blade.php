@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login — Sistem e-SPL PT. KCC Glass Indonesia</title>
+    @php
+        $brand = $brandConfig ?? \App\Models\AppSetting::printConfig();
+        $faviconPath = $brand['navbar_logo_path'] ?: ($brand['logo_path'] ?: 'images/kcc-favicon.svg');
+    @endphp
+    <link rel="icon" href="{{ asset($faviconPath) }}">
 
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">

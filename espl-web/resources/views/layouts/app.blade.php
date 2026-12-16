@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Sistem e-SPL — PT. KCC Glass Indonesia')</title>
+    @php
+        $brandConfig = \App\Models\AppSetting::printConfig();
+        $faviconPath = $brandConfig['navbar_logo_path'] ?: ($brandConfig['logo_path'] ?: 'images/kcc-favicon.svg');
+    @endphp
+    <link rel="icon" href="{{ asset($faviconPath) }}">
 
     <link rel="stylesheet" href="{{ asset('css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/all.min.css') }}">
@@ -59,7 +64,7 @@
                         <a href="{{ route('profile.edit') }}"
                         class="d-none d-md-flex align-items-center gap-2 text-decoration-none"
                         title="Buka Profil & Ubah Password">
-                            <span class="fw-bold text-dark text-nowrap" style="font-size: 0.86rem;">
+                            <span class="fw-bold text-nowrap" style="font-size: 0.86rem;">
                                 {{ auth()->user()->name }}
                             </span>
                             <span class="badge badge-primary" style="font-size: 0.7rem;">

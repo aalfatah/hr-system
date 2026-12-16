@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#1a4298"/>
+  <!-- Slanted dark blue KCC badge -->
+  <g transform="translate(8, 0) skewX(-10)">
+    <rect x="6" y="15" width="48" height="40" rx="6" fill="#0d3b82"/>
+    <!-- KCC bold white typography -->
+    <text x="9" y="45"
+          font-family="Arial Black, Impact, Helvetica Neue, Arial, sans-serif"
+          font-weight="900"
+          font-size="22"
+          letter-spacing="-1.2"
+          fill="#ffffff">KCC</text>
+  </g>
+</svg>

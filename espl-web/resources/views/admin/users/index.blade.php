@@ -114,7 +114,7 @@
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small fw-bold">Jabatan</label>
+                            <label class="form-label small fw-bold">Jabatan<span class="text-muted"> (Contoh: Staff, Manager, Operator, etc)</span></label>
                             <input type="text" name="position" id="uPos" class="form-control form-control-sm">
                         </div>
                         <div class="col-md-6">
