@@ -184,24 +184,33 @@ class AdminAndShiftFeaturesTest extends TestCase
         ]);
 
         $emp = Employee::where('employee_code', '100142')->firstOrFail();
+        $cuttingSupervisor = User::create([
+            'name' => 'Cutting Supervisor Order',
+            'email' => 'cutting.spv@kccglass.co.id',
+            'password' => 'password123',
+            'role' => 'admin_dept',
+            'position' => 'Supervisor Cutting',
+            'department_id' => $this->cuttingAdmin->department_id,
+            'is_active' => true,
+        ]);
         $cuttingManager2 = User::create([
-            'name' => 'Cutting Dept Head 2',
+            'name' => 'Cutting Manager Level 2',
             'email' => 'cutting.head2@kccglass.co.id',
             'password' => 'password123',
             'role' => 'manager',
-            'position' => 'Dept Head Cutting',
+            'position' => $this->cuttingManager->position ?: 'Manajer Cutting',
             'department_id' => $this->cuttingAdmin->department_id,
             'is_active' => true,
         ]);
 
-        // Submit SPL with optional Level 2 approver (approved_by_2) within same department
+        // Submit SPL where order_by_1 is another user (supervisor) and approved_by_1 & 2 are same-position Managers
         $res = $this->actingAs($this->cuttingAdmin)
             ->postJson('/spl', [
                 'overtime_date' => '2026-12-15',
                 'day_type' => 'REGULAR',
-                'reason' => 'Uji approval opsional 2 level',
+                'reason' => 'Uji approval berurutan ketat',
                 'action' => 'submit',
-                'order_by_1_user_id' => $this->cuttingAdmin->id,
+                'order_by_1_user_id' => $cuttingSupervisor->id,
                 'approved_by_1_user_id' => $this->cuttingManager->id,
                 'approved_by_2_user_id' => $cuttingManager2->id,
                 'items' => [
@@ -214,18 +223,78 @@ class AdminAndShiftFeaturesTest extends TestCase
             ]);
 
         $res->assertCreated()
-            ->assertJsonPath('data.current_approval_step', 'APPROVED_BY_1');
+            ->assertJsonPath('data.current_approval_step', 'ORDER_BY_1')
+            ->assertJsonPath('data.order_by_1_at', null);
 
         $splId = (int) $res->json('data.id');
+        $splModel = \App\Models\SplRequest::with(['department', 'creator', 'orderBy1User', 'approvedBy1User', 'approvedBy2User', 'hrVerifier', 'items.employee'])->findOrFail($splId);
 
-        // Manager approves Level 1 -> advances to APPROVED_BY_2 (still SUBMITTED)
+        // Right after submit (before anyone approved), print HTML must show Menunggu & Belum diverifikasi — NOT Telah Disetujui / Verified HR
+        $htmlInitial = view('pdf.spl-print', [
+            'splRequest' => $splModel,
+            'qrDataUri' => 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+            'signatures' => [
+                'order_by_1' => 'data:image/png;base64,SIG_OB1',
+                'approved_by_1' => 'data:image/png;base64,SIG_AP1',
+                'approved_by_2' => 'data:image/png;base64,SIG_AP2',
+                'hr_verifier' => 'data:image/png;base64,SIG_HR',
+            ],
+        ])->render();
+        $this->assertStringNotContainsString('Telah Disetujui', $htmlInitial);
+        $this->assertStringNotContainsString('Verified HR', $htmlInitial);
+        $this->assertStringNotContainsString('SIG_OB1', $htmlInitial);
+        $this->assertStringNotContainsString('SIG_AP1', $htmlInitial);
+        $this->assertStringNotContainsString('SIG_AP2', $htmlInitial);
+        $this->assertStringNotContainsString('SIG_HR', $htmlInitial);
+
+        // Manager Level 1 CANNOT jump ahead of Supervisor (ORDER_BY_1)
+        $this->actingAs($this->cuttingManager)
+            ->postJson("/spl/{$splId}/approve")
+            ->assertForbidden();
+
+        // Supervisor approves ORDER_BY_1 -> advances to APPROVED_BY_1
+        $this->actingAs($cuttingSupervisor)
+            ->postJson("/spl/{$splId}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.current_approval_step', 'APPROVED_BY_1');
+
+        // Manager Level 2 (same role & position!) CANNOT skip Level 1
+        $this->actingAs($cuttingManager2)
+            ->postJson("/spl/{$splId}/approve")
+            ->assertForbidden();
+
+        // Manager Level 1 approves -> advances to APPROVED_BY_2 (still SUBMITTED)
         $this->actingAs($this->cuttingManager)
             ->postJson("/spl/{$splId}/approve")
             ->assertOk()
             ->assertJsonPath('data.status', 'SUBMITTED')
             ->assertJsonPath('data.current_approval_step', 'APPROVED_BY_2');
 
-        // Level 2 approver completes Level 2 -> APPROVED_MANAGER
+        // Manager Level 1 CANNOT double-approve Level 2
+        $this->actingAs($this->cuttingManager)
+            ->postJson("/spl/{$splId}/approve")
+            ->assertForbidden();
+
+        // Check print HTML midway: OB1 and AP1 show uploaded signatures cleanly without Telah Disetujui text; AP2 and HR still pending
+        $splModel->refresh();
+        $htmlMid = view('pdf.spl-print', [
+            'splRequest' => $splModel,
+            'qrDataUri' => 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+            'signatures' => [
+                'order_by_1' => 'data:image/png;base64,SIG_OB1',
+                'approved_by_1' => 'data:image/png;base64,SIG_AP1',
+                'approved_by_2' => 'data:image/png;base64,SIG_AP2',
+                'hr_verifier' => 'data:image/png;base64,SIG_HR',
+            ],
+        ])->render();
+        $this->assertStringContainsString('SIG_OB1', $htmlMid);
+        $this->assertStringContainsString('SIG_AP1', $htmlMid);
+        $this->assertStringNotContainsString('SIG_AP2', $htmlMid);
+        $this->assertStringNotContainsString('SIG_HR', $htmlMid);
+        $this->assertStringNotContainsString('Telah Disetujui', $htmlMid);
+        $this->assertStringNotContainsString('Verified HR', $htmlMid);
+
+        // Manager Level 2 completes APPROVED_BY_2 -> APPROVED_MANAGER
         $this->actingAs($cuttingManager2)
             ->postJson("/spl/{$splId}/approve")
             ->assertOk()
@@ -337,5 +406,65 @@ class AdminAndShiftFeaturesTest extends TestCase
 
         $exportRes->assertOk();
         $this->assertStringStartsWith("PK\x03\x04", $exportRes->getContent());
+    }
+
+    public function test_draft_show_page_prompts_approval_modal_before_submit(): void
+    {
+        Http::fake([
+            '*/internal/calculate' => Http::response([
+                'valid' => true,
+                'items' => [
+                    [
+                        'valid' => true,
+                        'employee_id' => (string) Employee::where('employee_code', '100142')->firstOrFail()->id,
+                        'day_type' => 'REGULAR',
+                        'actual_hours' => '2.0',
+                        'total_index' => '3.50',
+                        'submission_blocked' => false,
+                        'warnings' => [],
+                    ],
+                ],
+                'errors' => [],
+                'summary' => ['sum_actual_hours' => '2.0'],
+            ], 200),
+        ]);
+
+        $emp = Employee::where('employee_code', '100142')->firstOrFail();
+
+        $draftRes = $this->actingAs($this->cuttingAdmin)
+            ->postJson('/spl', [
+                'overtime_date' => '2026-12-17',
+                'day_type' => 'REGULAR',
+                'reason' => 'Draft SPL sebelum pilih approval line',
+                'action' => 'draft',
+                'items' => [
+                    [
+                        'employee_id' => $emp->id,
+                        'planned_start' => '17:00',
+                        'planned_end' => '19:00',
+                    ],
+                ],
+            ])
+            ->assertCreated();
+
+        $splId = (int) $draftRes->json('data.id');
+
+        // Draft detail page renders approval selection modal before submit
+        $this->actingAs($this->cuttingAdmin)
+            ->get("/spl/{$splId}")
+            ->assertOk()
+            ->assertSee('submitApprovalModal')
+            ->assertSee($this->cuttingManager->name);
+
+        // Submitting Draft with selected approval line updates stage & submits sequentially
+        $this->actingAs($this->cuttingAdmin)
+            ->postJson("/spl/{$splId}/submit", [
+                'order_by_1_user_id' => $this->cuttingAdmin->id,
+                'approved_by_1_user_id' => $this->cuttingManager->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'SUBMITTED')
+            ->assertJsonPath('data.current_approval_step', 'APPROVED_BY_1')
+            ->assertJsonPath('data.approved_by_1_user_id', $this->cuttingManager->id);
     }
 }

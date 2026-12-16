@@ -140,4 +140,46 @@ class HolidayAndProfileTest extends TestCase
 
         $this->assertTrue(Hash::check('NewPassword123!', $user->fresh()->password));
     }
+
+    public function test_user_can_upload_remove_signature_and_render_in_spl_pdf(): void
+    {
+        $admin = User::where('email', 'admin.cutting@kccglass.co.id')->firstOrFail();
+        $hr = User::where('role', 'hr_verifier')->firstOrFail();
+
+        $svgSig = UploadedFile::fake()->createWithContent(
+            'ttd.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><path d="M5 30 Q 40 5, 110 25" stroke="#1a4298" fill="none"/></svg>'
+        );
+
+        $this->actingAs($admin)
+            ->put('/profile/signature', ['signature_file' => $svgSig])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $admin->refresh();
+        $this->assertNotEmpty($admin->signature_path);
+        $this->assertFileExists(public_path($admin->signature_path));
+
+        $this->actingAs($admin)
+            ->get('/profile')
+            ->assertOk()
+            ->assertSee($admin->signature_path);
+
+        // Attach signature to HR Verifier too and verify PDF renders cleanly for a VERIFIED_HR SPL
+        $hr->update(['signature_path' => $admin->signature_path]);
+        $spl = \App\Models\SplRequest::where('department_id', $admin->department_id)->firstOrFail();
+
+        $pdf = $this->actingAs($admin)->get("/spl/{$spl->id}/print");
+        $pdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+
+        // Remove signature via profile
+        $oldPath = $admin->signature_path;
+        $this->actingAs($admin)
+            ->put('/profile/signature', ['remove_signature' => '1'])
+            ->assertRedirect('/profile');
+
+        $this->assertNull($admin->fresh()->signature_path);
+        $this->assertFileDoesNotExist(public_path($oldPath));
+    }
 }

@@ -304,6 +304,16 @@ class SplLifecycleWorkflowTest extends TestCase
             ->assertJsonPath('verified', true)
             ->assertJsonPath('spl_number', $spl->spl_number)
             ->assertJsonPath('status', 'VERIFIED_HR');
+
+        // HTML QR Scan response (browser / HP tanpa login)
+        $this->get("/verify/{$token}")
+            ->assertOk()
+            ->assertSee('DOKUMEN e-SPL SAH')
+            ->assertSee($spl->spl_number);
+
+        $this->get('/verify/invalid-token-xyz')
+            ->assertStatus(404)
+            ->assertSee('DOKUMEN BELUM TERVERIFIKASI');
     }
 
     public function test_hr_export_streams_xlsx_only_for_hr_verifier(): void
