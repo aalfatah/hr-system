@@ -49,7 +49,7 @@ class SplRequestController extends Controller
             $query->whereDate('overtime_date', (string) $date);
         }
 
-        if (($user->isHrVerifier() || $user->isSuperAdmin()) && $request->filled('department_id')) {
+        if ($request->filled('department_id')) {
             $query->where('department_id', $request->integer('department_id'));
         }
 
@@ -68,9 +68,21 @@ class SplRequestController extends Controller
             ]);
         }
 
-        $departments = ($user->isHrVerifier() || $user->isSuperAdmin())
-            ? Department::active()->orderBy('name')->get()
-            : Department::where('id', $user->department_id)->get();
+        if ($user->isHrVerifier() || $user->isSuperAdmin()) {
+            $departments = Department::active()->orderBy('name')->get();
+        } else {
+            $visibleDeptIds = SplRequest::query()
+                ->visibleTo($user)
+                ->distinct()
+                ->pluck('department_id')
+                ->push($user->department_id)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $departments = Department::whereIn('id', $visibleDeptIds)->orderBy('name')->get();
+        }
 
         return view('spl.index', [
             'splRequests' => $splRequests,
@@ -115,12 +127,15 @@ class SplRequestController extends Controller
             ->values()
             ->all();
 
+        $approverGroups = $this->getGroupedApproverCandidates($departmentId);
+
         return view('spl.create', [
             'department' => $department,
             'departments' => $departments,
             'employees' => $employees,
             'holidays' => $holidays,
-            'approverCandidates' => $this->getApproverCandidates($departmentId),
+            'approverCandidates' => $approverGroups['all_flat'],
+            'approverGroups' => $approverGroups,
         ]);
     }
 
@@ -148,9 +163,12 @@ class SplRequestController extends Controller
             ]);
         }
 
+        $approverGroups = $this->getGroupedApproverCandidates($splRequest->department_id);
+
         return view('spl.show', [
             'splRequest' => $splRequest,
-            'approverCandidates' => $this->getApproverCandidates($splRequest->department_id),
+            'approverCandidates' => $approverGroups['all_flat'],
+            'approverGroups' => $approverGroups,
         ]);
     }
 
@@ -172,12 +190,15 @@ class SplRequestController extends Controller
             ->values()
             ->all();
 
+        $approverGroups = $this->getGroupedApproverCandidates($splRequest->department_id);
+
         return view('spl.edit', [
             'splRequest' => $splRequest,
             'department' => $splRequest->department,
             'employees' => $employees,
             'holidays' => $holidays,
-            'approverCandidates' => $this->getApproverCandidates($splRequest->department_id),
+            'approverCandidates' => $approverGroups['all_flat'],
+            'approverGroups' => $approverGroups,
         ]);
     }
 
@@ -496,17 +517,56 @@ class SplRequestController extends Controller
             ->with('success', "Dokumen {$splNumber} berhasil dihapus.");
     }
 
-    private function getApproverCandidates(int $departmentId): \Illuminate\Support\Collection
+    /**
+     * @return array{
+     *     order_own: \Illuminate\Support\Collection<int, User>,
+     *     order_cross: \Illuminate\Support\Collection<int, User>,
+     *     approve_own: \Illuminate\Support\Collection<int, User>,
+     *     approve_cross: \Illuminate\Support\Collection<int, User>,
+     *     all_flat: \Illuminate\Support\Collection<int, User>
+     * }
+     */
+    private function getGroupedApproverCandidates(int $departmentId): array
     {
         if ($departmentId <= 0) {
-            return collect();
+            return [
+                'order_own' => collect(),
+                'order_cross' => collect(),
+                'approve_own' => collect(),
+                'approve_cross' => collect(),
+                'all_flat' => collect(),
+            ];
         }
 
-        return User::query()
+        $activeUsers = User::query()
+            ->with('department')
             ->where('is_active', true)
-            ->where('department_id', $departmentId)
+            ->where('role', '!=', UserRole::SUPER_ADMIN->value)
             ->orderBy('name')
-            ->get(['id', 'name', 'position', 'role', 'department_id']);
+            ->get(['id', 'name', 'position', 'role', 'permissions', 'department_id', 'is_active']);
+
+        $ownUsers = $activeUsers
+            ->where('department_id', $departmentId)
+            ->values();
+
+        $crossApprovers = $activeUsers
+            ->filter(fn (User $u): bool => $u->department_id !== null
+                && $u->department_id !== $departmentId
+                && $u->hasPermission('spl.approve'))
+            ->sortBy(fn (User $u): string => ($u->department?->code ?? 'ZZZ').'|'.$u->name)
+            ->values();
+
+        $ownApprovers = $ownUsers
+            ->filter(fn (User $u): bool => $u->hasPermission('spl.approve'))
+            ->values();
+
+        return [
+            'order_own' => $ownUsers,
+            'order_cross' => $crossApprovers,
+            'approve_own' => $ownApprovers,
+            'approve_cross' => $crossApprovers,
+            'all_flat' => $ownUsers->merge($crossApprovers)->values(),
+        ];
     }
 
     /**
@@ -514,15 +574,12 @@ class SplRequestController extends Controller
      */
     private function validateDepartmentApprovers(array $validated, int $departmentId): void
     {
-        $approverFields = [
-            'order_by_1_user_id',
-            'order_by_2_user_id',
-            'approved_by_1_user_id',
-            'approved_by_2_user_id',
-        ];
+        $orderFields = ['order_by_1_user_id', 'order_by_2_user_id'];
+        $approveFields = ['approved_by_1_user_id', 'approved_by_2_user_id'];
+        $allFields = array_merge($orderFields, $approveFields);
 
         $selectedIds = [];
-        foreach ($approverFields as $field) {
+        foreach ($allFields as $field) {
             if (! empty($validated[$field])) {
                 $selectedIds[$field] = (int) $validated[$field];
             }
@@ -532,17 +589,41 @@ class SplRequestController extends Controller
             return;
         }
 
-        $validIds = User::query()
+        $candidates = User::query()
             ->where('is_active', true)
-            ->where('department_id', $departmentId)
             ->whereIn('id', array_values($selectedIds))
-            ->pluck('id')
-            ->all();
+            ->get(['id', 'name', 'role', 'permissions', 'department_id', 'is_active'])
+            ->keyBy('id');
 
         $errors = [];
-        foreach ($selectedIds as $field => $userId) {
-            if (! in_array($userId, $validIds, true)) {
-                $errors[$field] = ['Pejabat approval harus merupakan pengguna aktif dari departemen yang sama.'];
+
+        foreach ($orderFields as $field) {
+            if (! isset($selectedIds[$field])) {
+                continue;
+            }
+            $cand = $candidates->get($selectedIds[$field]);
+            $isValid = $cand
+                && ! $cand->isSuperAdmin()
+                && (
+                    $cand->department_id === $departmentId
+                    || ($cand->department_id !== null && $cand->hasPermission('spl.approve'))
+                );
+            if (! $isValid) {
+                $errors[$field] = ['Approver pada Diperintahkan Oleh harus aktif dari departemen SPL atau pemberi persetujuan lintas departemen.'];
+            }
+        }
+
+        foreach ($approveFields as $field) {
+            if (! isset($selectedIds[$field])) {
+                continue;
+            }
+            $cand = $candidates->get($selectedIds[$field]);
+            $isValid = $cand
+                && ! $cand->isSuperAdmin()
+                && $cand->department_id !== null
+                && $cand->hasPermission('spl.approve');
+            if (! $isValid) {
+                $errors[$field] = ['Approver pada Disetujui Oleh harus pengguna aktif yang memiliki izin persetujuan (Manajer / Approver).'];
             }
         }
 
