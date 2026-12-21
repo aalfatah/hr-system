@@ -307,30 +307,51 @@ class AdminAndShiftFeaturesTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
     }
 
-    public function test_super_admin_has_no_department_and_approvers_are_department_scoped(): void
+    public function test_super_admin_has_no_department_and_cross_dept_controlled_approvers(): void
     {
         $this->assertNull($this->superAdmin->department_id);
 
-        $maintDept = Department::where('id', '!=', $this->cuttingAdmin->department_id)->firstOrFail();
-        $maintManager = User::where('department_id', $maintDept->id)->where('role', 'manager')->firstOrFail();
+        Http::fake([
+            '*/internal/calculate' => Http::response([
+                'valid' => true,
+                'items' => [
+                    [
+                        'valid' => true,
+                        'employee_id' => (string) Employee::where('employee_code', '100142')->firstOrFail()->id,
+                        'day_type' => 'REGULAR',
+                        'actual_hours' => '2.0',
+                        'total_index' => '3.50',
+                        'submission_blocked' => false,
+                        'warnings' => [],
+                    ],
+                ],
+                'errors' => [],
+                'summary' => ['sum_actual_hours' => '2.0'],
+            ], 200),
+        ]);
 
-        // Super Admin opens create page scoped to Maintenance department
+        $otherDept = Department::where('id', '!=', $this->cuttingAdmin->department_id)->firstOrFail();
+        $otherManager = User::where('department_id', $otherDept->id)->where('role', 'manager')->firstOrFail();
+        $otherAdmin = User::where('department_id', $otherDept->id)->where('role', 'admin_dept')->firstOrFail();
+
+        // Super Admin opens create page for Cutting: shows own users + cross-dept Managers, excludes non-approver admins from other depts & super_admin
         $createRes = $this->actingAs($this->superAdmin)
-            ->get("/spl/create?department_id={$maintDept->id}");
+            ->get("/spl/create?department_id={$this->cuttingAdmin->department_id}");
         $createRes->assertOk();
-        $createRes->assertSee($maintManager->name);
-        $createRes->assertDontSee($this->cuttingManager->name);
+        $createRes->assertSee('Approver Lintas Departemen');
+        $createRes->assertSee($otherManager->name);
+        $createRes->assertDontSee($otherAdmin->name);
 
-        // Selecting an approver from another department is rejected
+        // Selecting a non-approver admin_dept from another department is STILL rejected
         $emp = Employee::where('employee_code', '100142')->firstOrFail();
         $this->actingAs($this->cuttingAdmin)
             ->postJson('/spl', [
                 'overtime_date' => '2026-12-16',
                 'day_type' => 'REGULAR',
-                'reason' => 'Uji isolasi approver',
+                'reason' => 'Uji tolak non-approver lintas dept',
                 'action' => 'draft',
                 'order_by_1_user_id' => $this->cuttingAdmin->id,
-                'approved_by_1_user_id' => $maintManager->id,
+                'approved_by_1_user_id' => $otherAdmin->id,
                 'items' => [
                     [
                         'employee_id' => $emp->id,
@@ -341,6 +362,41 @@ class AdminAndShiftFeaturesTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['approved_by_1_user_id']);
+
+        // Many-to-one cross-department approval: Cutting SPL assigns Manager from another department (e.g. Produksi)
+        $crossRes = $this->actingAs($this->cuttingAdmin)
+            ->postJson('/spl', [
+                'overtime_date' => '2026-12-17',
+                'day_type' => 'REGULAR',
+                'reason' => 'Uji many-to-one approver lintas departemen',
+                'action' => 'submit',
+                'order_by_1_user_id' => $this->cuttingAdmin->id,
+                'approved_by_1_user_id' => $otherManager->id,
+                'items' => [
+                    [
+                        'employee_id' => $emp->id,
+                        'planned_start' => '17:00',
+                        'planned_end' => '19:00',
+                    ],
+                ],
+            ]);
+
+        $crossRes->assertCreated();
+        $crossSplId = (int) $crossRes->json('data.id');
+
+        // Unassigned SPL in Cutting stays hidden from otherManager, while assigned SPL is visible & approvable
+        $unassignedCuttingSpl = \App\Models\SplRequest::where('department_id', $this->cuttingAdmin->department_id)
+            ->where('id', '!=', $crossSplId)
+            ->first();
+        if ($unassignedCuttingSpl) {
+            $this->actingAs($otherManager)->getJson("/spl/{$unassignedCuttingSpl->id}")->assertForbidden();
+        }
+
+        $this->actingAs($otherManager)->getJson("/spl/{$crossSplId}")->assertOk();
+        $this->actingAs($otherManager)
+            ->postJson("/spl/{$crossSplId}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'APPROVED_MANAGER');
     }
 
     public function test_navbar_and_login_logo_upload_and_hr_excel_export_with_string_cutoff(): void
