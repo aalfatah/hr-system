@@ -30,7 +30,8 @@ class SplRequestPolicy
     }
 
     /**
-     * Super Admin & HR Verifier melihat semua departemen; Admin Dept & Manager terisolasi ke departemennya.
+     * Super Admin & HR Verifier melihat semua departemen; user lain melihat departemennya
+     * atau SPL non-draft yang secara eksplisit menunjuk user tersebut di approval line.
      */
     public function view(User $user, SplRequest $splRequest): Response
     {
@@ -42,9 +43,15 @@ class SplRequestPolicy
             return Response::allow();
         }
 
-        return $user->belongsToDepartment($splRequest->department_id)
-            ? Response::allow()
-            : Response::deny('Anda hanya dapat melihat SPL milik departemen Anda sendiri.');
+        if ($user->belongsToDepartment($splRequest->department_id)) {
+            return Response::allow();
+        }
+
+        if ($splRequest->status !== SplStatus::DRAFT && $splRequest->isAssignedApprover($user)) {
+            return Response::allow();
+        }
+
+        return Response::deny('Anda hanya dapat melihat SPL milik departemen Anda atau yang menunjuk Anda pada jalur approval.');
     }
 
     public function create(User $user, ?int $departmentId = null): Response
@@ -150,12 +157,8 @@ class SplRequestPolicy
 
         if (! $splRequest->status instanceof SplStatus || ! $splRequest->status->isApprovableByManager()) {
             return Response::deny(
-                "Pejabat approval hanya dapat {$verb} SPL ketika status berstatus SUBMITTED."
+                "Approver hanya dapat {$verb} SPL ketika berstatus SUBMITTED."
             );
-        }
-
-        if (! $user->isSuperAdmin() && ! $user->belongsToDepartment($splRequest->department_id)) {
-            return Response::deny("Anda hanya dapat {$verb} SPL milik departemen Anda sendiri.");
         }
 
         $expectedApproverId = $splRequest->expectedApproverUserIdForCurrentStep();
@@ -164,11 +167,21 @@ class SplRequestPolicy
                 $stageLabel = $splRequest->currentApprovalStageLabel();
 
                 return Response::deny(
-                    "Menunggu giliran approval berurutan ({$stageLabel}) oleh pejabat yang ditunjuk pada jalur approval."
+                    "Menunggu giliran approval berurutan ({$stageLabel}) oleh approver yang ditunjuk pada jalur approval."
                 );
             }
 
-            return Response::allow();
+            if ($user->isSuperAdmin()
+                || $user->belongsToDepartment($splRequest->department_id)
+                || $splRequest->isAssignedApprover($user)) {
+                return Response::allow();
+            }
+
+            return Response::deny("Anda tidak memiliki akses untuk {$verb} SPL ini.");
+        }
+
+        if (! $user->isSuperAdmin() && ! $user->belongsToDepartment($splRequest->department_id)) {
+            return Response::deny("Anda hanya dapat {$verb} SPL milik departemen Anda sendiri.");
         }
 
         if (! $user->hasPermission($permission)) {
