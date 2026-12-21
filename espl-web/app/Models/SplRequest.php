@@ -211,6 +211,18 @@ class SplRequest extends Model
         };
     }
 
+    public function isAssignedApprover(User $user): bool
+    {
+        $uid = (int) $user->id;
+
+        return in_array($uid, array_values(array_filter([
+            $this->order_by_1_user_id ? (int) $this->order_by_1_user_id : null,
+            $this->order_by_2_user_id ? (int) $this->order_by_2_user_id : null,
+            $this->approved_by_1_user_id ? (int) $this->approved_by_1_user_id : null,
+            $this->approved_by_2_user_id ? (int) $this->approved_by_2_user_id : null,
+        ])), true);
+    }
+
     /**
      * Check whether the persisted original status before modification was VERIFIED_HR.
      */
@@ -225,7 +237,7 @@ class SplRequest extends Model
     }
 
     /**
-     * Restrict listing visibility per role & department boundary.
+     * Restrict listing visibility per role, department boundary, or explicit cross-department approval line.
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
@@ -233,10 +245,24 @@ class SplRequest extends Model
             return $query;
         }
 
-        if ($user->department_id === null) {
-            return $query->whereRaw('1 = 0');
-        }
+        $userId = (int) $user->id;
 
-        return $query->where('department_id', $user->department_id);
+        return $query->where(function (Builder $q) use ($user, $userId): void {
+            if ($user->department_id !== null) {
+                $q->where('department_id', $user->department_id);
+            } else {
+                $q->whereRaw('1 = 0');
+            }
+
+            $q->orWhere(function (Builder $assigned) use ($userId): void {
+                $assigned->where('status', '!=', SplStatus::DRAFT->value)
+                    ->where(function (Builder $cols) use ($userId): void {
+                        $cols->where('order_by_1_user_id', $userId)
+                            ->orWhere('order_by_2_user_id', $userId)
+                            ->orWhere('approved_by_1_user_id', $userId)
+                            ->orWhere('approved_by_2_user_id', $userId);
+                    });
+            });
+        });
     }
 }
