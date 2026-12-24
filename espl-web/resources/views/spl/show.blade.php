@@ -320,45 +320,41 @@
                             <div class="col-12 col-md-6">
                                 <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 1 <span class="text-danger">*</span></label>
                                 <select name="order_by_1_user_id" id="showModalOrderBy1" class="form-select form-select-sm" required>
-                                    <option value="">-- Pilih Approval --</option>
-                                    @foreach($approverCandidates ?? [] as $cand)
-                                        <option value="{{ $cand->id }}" @selected((string) $showOb1 === (string) $cand->id)>
-                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                                        </option>
-                                    @endforeach
+                                    @include('spl._approver-options', [
+                                        'stageType' => 'order',
+                                        'selectedId' => $showOb1,
+                                        'departmentCode' => $splRequest->department?->code,
+                                    ])
                                 </select>
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label small fw-bold mb-1">Diperintahkan Oleh 2 <span class="text-muted">(Opsional)</span></label>
                                 <select name="order_by_2_user_id" id="showModalOrderBy2" class="form-select form-select-sm">
-                                    <option value="">-- Pilih Approval --</option>
-                                    @foreach($approverCandidates ?? [] as $cand)
-                                        <option value="{{ $cand->id }}" @selected((string) $showOb2 === (string) $cand->id)>
-                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                                        </option>
-                                    @endforeach
+                                    @include('spl._approver-options', [
+                                        'stageType' => 'order',
+                                        'selectedId' => $showOb2,
+                                        'departmentCode' => $splRequest->department?->code,
+                                    ])
                                 </select>
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label small fw-bold mb-1">Disetujui Oleh 1 (Manajer) <span class="text-danger">*</span></label>
                                 <select name="approved_by_1_user_id" id="showModalApprovedBy1" class="form-select form-select-sm" required>
-                                    <option value="">-- Pilih Approval --</option>
-                                    @foreach($approverCandidates ?? [] as $cand)
-                                        <option value="{{ $cand->id }}" @selected((string) $showAp1 === (string) $cand->id)>
-                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                                        </option>
-                                    @endforeach
+                                    @include('spl._approver-options', [
+                                        'stageType' => 'approve',
+                                        'selectedId' => $showAp1,
+                                        'departmentCode' => $splRequest->department?->code,
+                                    ])
                                 </select>
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label small fw-bold mb-1">Disetujui Oleh 2 <span class="text-muted">(Opsional)</span></label>
                                 <select name="approved_by_2_user_id" id="showModalApprovedBy2" class="form-select form-select-sm">
-                                    <option value="">-- Pilih Approval --</option>
-                                    @foreach($approverCandidates ?? [] as $cand)
-                                        <option value="{{ $cand->id }}" @selected((string) $showAp2 === (string) $cand->id)>
-                                            {{ $cand->name }} ({{ $cand->position ?: $cand->role->label() }})
-                                        </option>
-                                    @endforeach
+                                    @include('spl._approver-options', [
+                                        'stageType' => 'approve',
+                                        'selectedId' => $showAp2,
+                                        'departmentCode' => $splRequest->department?->code,
+                                    ])
                                 </select>
                             </div>
                         </div>
